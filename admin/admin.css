@@ -4,12 +4,12 @@
    ========================================================== */
 
 :root {
-  --admin-bg: #0B1423;
-  --admin-surface: #0F1B2E;
-  --admin-surface-2: #232733;
-  --admin-border: #2D3140;
-  --admin-text: #E4E6EB;
-  --admin-text-muted: #8B8FA3;
+  --admin-bg: #F8FAFC;
+  --admin-surface: #FFFFFF;
+  --admin-surface-2: #F1F5F9;
+  --admin-border: #E2E8F0;
+  --admin-text: #0F172A;
+  --admin-text-muted: #64748B;
   --admin-primary: #FF5A3C;
   --admin-accent: #FFB347;
   --admin-danger: #EF4444;
@@ -19,15 +19,16 @@
   --admin-radius: 14px;
 }
 
-* { margin: 0; padding: 0; box-sizing: border-box; }
-
-body {
+/* Scoped wrapper for SPA integration */
+.admin-spa-wrapper {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   background: var(--admin-bg);
   color: var(--admin-text);
   display: flex;
   min-height: 100vh;
   overflow-x: hidden;
+  position: relative;
+  z-index: 10;
 }
 
 /* ── Sidebar ── */
@@ -66,10 +67,10 @@ body {
 }
 
 .sidebar-logo {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
+  width: 120px;
+  height: auto;
   object-fit: contain;
+  margin: 10px 0;
 }
 
 .sidebar-nav {
@@ -165,7 +166,7 @@ body {
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(15, 17, 23, 0.85);
+  background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--admin-border);
   padding: 0 2rem;
@@ -237,7 +238,7 @@ body {
 
 /* ── Demo Banner ── */
 .admin-demo-banner {
-  background: linear-gradient(135deg, #1A1D27, #232733);
+  background: linear-gradient(135deg, #F1F5F9, #E2E8F0);
   border-bottom: 1px solid var(--admin-border);
   padding: 0.5rem 2rem;
   text-align: center;
