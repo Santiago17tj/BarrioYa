@@ -406,6 +406,7 @@ animation: bounce 1.4s ease-in-out infinite;
 
   <!-- ═══════════════════ NAVBAR ═══════════════════ -->
   <nav class="navbar" id="navbar">
+    <div class="scroll-progress-container"><div class="scroll-progress-bar" id="scrollProgressBar"></div></div>
     <div class="container">
       <a href="index.html" aria-label="BarrioYa - Inicio" data-testid="navbar-logo-link">
         <img src="assets/BarrioYalogo.png?v=34" alt="BarrioYa Logo" class="navbar-logo" data-testid="navbar-logo">
@@ -927,11 +928,16 @@ animation: bounce 1.4s ease-in-out infinite;
 
   <!-- ═══════════════════ TESTIMONIOS ═══════════════════ -->
   <section class="testimonials-v2 section" id="testimonios" data-testid="testimonios-section">
+    <!-- Floating background elements -->
+    <div class="testi-float-decor decor-1" aria-hidden="true">⭐</div>
+    <div class="testi-float-decor decor-2" aria-hidden="true">💬</div>
+    <div class="testi-float-decor decor-3" aria-hidden="true">✨</div>
+    <div class="testi-float-decor decor-4" aria-hidden="true">📍</div>
     <div class="container">
       <h2 class="section-title reveal-fade-up">Historias del <span class="highlight">barrio</span></h2>
       <p class="section-subtitle fade-in">Así es como BarrioYa hace la vida más fácil en el barrio</p>
 
-      <div class="testimonials-showcase reveal-3d">
+      <div class="testimonials-showcase">
         <div class="testi-card testi-card--featured">
           <div class="testi-quote-icon">❝</div>
           <blockquote>"Llego cansada del trabajo y lo último que quiero es salir. Con BarrioYa pido del restaurante del barrio y en 15 minutos tengo mi cena en la puerta. ¡Es como tener el barrio en el celular!"</blockquote>

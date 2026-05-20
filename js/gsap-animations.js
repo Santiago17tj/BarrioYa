@@ -36,6 +36,7 @@
       if (hasST) {
         animateScrollSections();
         animateServiceCards();
+        animateTestimonials();
         refreshTriggers();
       }
     });
@@ -250,6 +251,37 @@
         );
       }
     });
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // TESTIMONIALS ANIMATIONS
+  // Stagger scale & fade in with elastic ease
+  // ═══════════════════════════════════════════════════════════
+  function animateTestimonials() {
+    var showcase = document.querySelector('.testimonials-showcase');
+    if (!showcase) return;
+
+    var cards = showcase.querySelectorAll('.testi-card');
+    if (cards.length === 0) return;
+
+    gsap.fromTo(
+      cards,
+      { y: 50, opacity: 0, scale: 0.93 },
+      {
+        y: 0,
+        opacity: 1,
+        scale: 1,
+        duration: 0.9,
+        stagger: 0.18,
+        ease: 'back.out(1.2)',
+        clearProps: 'transform,opacity,scale',
+        scrollTrigger: {
+          trigger: showcase,
+          start: 'top 85%',
+          once: true,
+        },
+      }
+    );
   }
 
   // ═══════════════════════════════════════════════════════════

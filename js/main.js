@@ -72,6 +72,18 @@ const initApp = () => {
     handleNavbarScroll(); // Initial check
   }
 
+  // ── Scroll Progress Bar ──
+  const progressBar = document.getElementById('scrollProgressBar');
+  const handleScrollProgress = () => {
+    if (!progressBar) return;
+    const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
+    if (totalHeight <= 0) return;
+    const progress = (window.scrollY / totalHeight) * 100;
+    progressBar.style.width = `${progress}%`;
+  };
+  window.addEventListener('scroll', handleScrollProgress, { passive: true });
+  handleScrollProgress(); // Initial check
+
 
   // ── Mobile Menu Toggle ──
   const navbarToggle = document.getElementById('navbarToggle');
