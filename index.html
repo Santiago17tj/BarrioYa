@@ -38,7 +38,9 @@
   <link rel="stylesheet" href="css/profile.css?v=34">
   <link rel="stylesheet" href="admin/admin.css?v=34">
   <link rel="stylesheet" href="css/bot-demo.css?v=34">
-  <link rel="stylesheet" href="css/landing-revamp.css?v=34">
+  <link rel="stylesheet" href="css/landing-revamp.css?v=49">
+  <!-- Swiper CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
   <link rel="stylesheet" href="css/bot-demo-light.css?v=34">
 
   <!-- Chart.js (for Admin Dashboard) -->
@@ -308,6 +310,17 @@ animation: bounce 1.4s ease-in-out infinite;
 </head>
 <body>
 
+  <!-- Custom Cursor -->
+  <div class="cursor-dot"></div>
+  <div class="cursor-ring"></div>
+
+  <!-- Background Decorative Blobs -->
+  <div class="bg-blobs">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
+
   <!-- ═══════════════════ PRELOADER / SPLASH SCREEN ═══════════════════ -->
   <div id="preloader" class="preloader" aria-hidden="true">
     <div class="preloader-content">
@@ -572,6 +585,14 @@ animation: bounce 1.4s ease-in-out infinite;
   </section>
 
   <section class="services section" id="servicios">
+
+      <div class="bg-shapes-container">
+        <div class="bg-glow bg-glow-1"></div>
+        <div class="bg-glow bg-glow-2"></div>
+        <svg class="bg-shape" style="top: 15%; left: 5%; width: 120px; animation-delay: 0s;" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+        <svg class="bg-shape" style="top: 60%; right: 5%; width: 150px; animation-delay: 1.5s;" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6h-2c0-2.76-2.24-5-5-5S7 3.24 7 6H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-7-3c1.66 0 3 1.34 3 3H9c0-1.66 1.34-3 3-3zm7 17H5V8h14v12zm-7-8c-1.66 0-3-1.34-3-3H7c0 2.76 2.24 5 5 5s5-2.24 5-5h-2c0 1.66-1.34 3-3 3z"/></svg>
+      </div>
+
     <div class="container">
       <div class="superapp-header fade-in">
         <h2 class="section-title">¿Qué puedes <span class="highlight">pedir</span>?</h2>
@@ -595,12 +616,7 @@ animation: bounce 1.4s ease-in-out infinite;
           <div class="service-hero-content">
             <div class="service-hero-badge">🛒 Servicio #1</div>
             <h3>Domicilios</h3>
-            <p>Panaderías, tiendas, restaurantes y todo tu barrio directo a tu puerta.</p>
-            <div class="service-hero-tags">
-              <span>🧀 Panadería Don José</span>
-              <span>🍛 La Sazón</span>
-              <span>🛒 Doña Carmen</span>
-            </div>
+            
             <div class="service-hero-cta">Ver opciones <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></div>
           </div>
         </a>
@@ -616,12 +632,7 @@ animation: bounce 1.4s ease-in-out infinite;
           <div class="service-hero-content">
             <div class="service-hero-badge">🐾 Cuidadores verificados</div>
             <h3>Mascotas</h3>
-            <p>Paseo, cuidado y baño para tu peludo con cuidadores verificados de tu zona.</p>
-            <div class="service-hero-tags">
-              <span>🐕 Paseo</span>
-              <span>🛁 Baño</span>
-              <span>🎓 Entrenamiento</span>
-            </div>
+            
             <div class="service-hero-cta">Buscar paseador <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></div>
           </div>
         </a>
@@ -637,12 +648,7 @@ animation: bounce 1.4s ease-in-out infinite;
           <div class="service-hero-content">
             <div class="service-hero-badge">🏃 Rapidito</div>
             <h3>Mandados</h3>
-            <p>Pagos, diligencias, filas y vueltas locales. Nosotros vamos por ti.</p>
-            <div class="service-hero-tags">
-              <span>📄 Recibos</span>
-              <span>📦 Paquetes</span>
-              <span>🛍️ Compras</span>
-            </div>
+            
             <div class="service-hero-cta">Pedir mandado <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></div>
           </div>
         </a>
@@ -658,12 +664,7 @@ animation: bounce 1.4s ease-in-out infinite;
           <div class="service-hero-content">
             <div class="service-hero-badge">🔧 Profesionales</div>
             <h3>Técnicos &amp; Tutores</h3>
-            <p>Plomeros, electricistas, refuerzo escolar y más del barrio.</p>
-            <div class="service-hero-tags">
-              <span>⚡ Electricista</span>
-              <span>📐 Matemáticas</span>
-              <span>🔑 Cerrajero</span>
-            </div>
+            
             <div class="service-hero-cta">Buscar técnico <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></div>
           </div>
         </a>
@@ -674,6 +675,14 @@ animation: bounce 1.4s ease-in-out infinite;
 
   <!-- ═══════════════════ CÓMO FUNCIONA ═══════════════════ -->
   <section class="how-it-works section" id="como-funciona" data-testid="how-it-works-section">
+
+      <div class="bg-shapes-container">
+        <div class="bg-glow bg-glow-1"></div>
+        <div class="bg-glow bg-glow-2"></div>
+        <svg class="bg-shape" style="top: 20%; left: 10%; width: 100px; animation-delay: 0.5s;" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
+        <svg class="bg-shape" style="bottom: 10%; right: 8%; width: 130px; animation-delay: 2s;" viewBox="0 0 24 24" fill="currentColor"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+      </div>
+
     <div class="container">
       <h2 class="section-title animate-on-scroll">¿Cómo <span class="highlight">funciona</span>?</h2>
       <p class="section-subtitle animate-on-scroll">Pedir es tan fácil como mandar un mensaje. Tres pasos y tu barrio responde.</p>
@@ -800,49 +809,56 @@ animation: bounce 1.4s ease-in-out infinite;
         Únete a la red de negocios y prestadores de BarrioYa. Tus clientes ya están en tu barrio, nosotros los conectamos contigo.
       </p>
 
-      <div class="business-bento fade-in">
-        <div class="bento-card">
-          <div class="bento-card-img"><img src="assets/img-domicilios.png" alt="Sin comisiones abusivas" loading="lazy"></div>
-          <div class="bento-card-body">
-            <h4>💰 Sin comisiones abusivas</h4>
-            <p>Modelo justo con suscripción mensual asequible, no un porcentaje de cada venta.</p>
+      <div class="swiper business-swiper">
+        <div class="swiper-wrapper">
+          <div class="swiper-slide bento-card">
+            <div class="bento-card-img"><img src="assets/negocio-1.jpg" alt="Sin comisiones abusivas" loading="lazy"></div>
+            <div class="bento-card-body">
+              <h4>💰 Sin comisiones abusivas</h4>
+              <p>Modelo justo con suscripción mensual asequible, no un porcentaje de cada venta.</p>
+            </div>
+          </div>
+          <div class="swiper-slide bento-card">
+            <div class="bento-card-img"><img src="assets/negocio-2.jpg" alt="Panel de gestión" loading="lazy"></div>
+            <div class="bento-card-body">
+              <h4>📊 Panel de gestión de pedidos</h4>
+              <p>Controla tus pedidos, horarios y menú desde una herramienta fácil de usar.</p>
+            </div>
+          </div>
+          <div class="swiper-slide bento-card">
+            <div class="bento-card-img"><img src="assets/negocio-3.jpg" alt="Clientes de tu barrio" loading="lazy"></div>
+            <div class="bento-card-body">
+              <h4>📍 Clientes de tu mismo barrio</h4>
+              <p>Personas que ya te conocen y confían en ti. Refuerza la relación con tu comunidad.</p>
+            </div>
+          </div>
+          <div class="swiper-slide bento-card">
+            <div class="bento-card-img"><img src="assets/negocio-4.jpg" alt="Fácil de usar" loading="lazy"></div>
+            <div class="bento-card-body">
+              <h4>📱 Fácil de usar, sin conocimientos técnicos</h4>
+              <p>Interfaz sencilla pensada para que cualquier persona pueda gestionar su negocio.</p>
+            </div>
+          </div>
+          <div class="swiper-slide bento-card">
+            <div class="bento-card-img"><img src="assets/negocio-5.jpg" alt="Más visibilidad local" loading="lazy"></div>
+            <div class="bento-card-body">
+              <h4>📈 Más visibilidad local</h4>
+              <p>Aparece en la app y en WhatsApp para todos los vecinos que buscan servicios cerca.</p>
+            </div>
+          </div>
+          <div class="swiper-slide bento-card">
+            <div class="bento-card-img"><img src="assets/negocio-6.jpg" alt="Profesionales del barrio" loading="lazy"></div>
+            <div class="bento-card-body">
+              <h4>🔧 Profesionales del barrio</h4>
+              <p>Ofrece tus servicios técnicos o tutorías directamente a los vecinos que te necesitan.</p>
+            </div>
           </div>
         </div>
-        <div class="bento-card">
-          <div class="bento-card-img"><img src="assets/img-panel.png" alt="Panel de gestión" loading="lazy"></div>
-          <div class="bento-card-body">
-            <h4>📊 Panel de gestión de pedidos</h4>
-            <p>Controla tus pedidos, horarios y menú desde una herramienta fácil de usar.</p>
-          </div>
-        </div>
-        <div class="bento-card">
-          <div class="bento-card-img"><img src="assets/img-comunidad.png" alt="Clientes de tu barrio" loading="lazy"></div>
-          <div class="bento-card-body">
-            <h4>📍 Clientes de tu mismo barrio</h4>
-            <p>Personas que ya te conocen y confían en ti. Refuerza la relación con tu comunidad.</p>
-          </div>
-        </div>
-        <div class="bento-card">
-          <div class="bento-card-img"><img src="assets/img-mascotas.png" alt="Fácil de usar" loading="lazy"></div>
-          <div class="bento-card-body">
-            <h4>📱 Fácil de usar, sin conocimientos técnicos</h4>
-            <p>Interfaz sencilla pensada para que cualquier persona pueda gestionar su negocio.</p>
-          </div>
-        </div>
-        <div class="bento-card">
-          <div class="bento-card-img"><img src="assets/img-mandados.png" alt="Más visibilidad local" loading="lazy"></div>
-          <div class="bento-card-body">
-            <h4>📈 Más visibilidad local</h4>
-            <p>Aparece en la app y en WhatsApp para todos los vecinos que buscan servicios cerca.</p>
-          </div>
-        </div>
-        <div class="bento-card">
-          <div class="bento-card-img"><img src="assets/img-tecnicos.png" alt="Profesionales del barrio" loading="lazy"></div>
-          <div class="bento-card-body">
-            <h4>🔧 Profesionales del barrio</h4>
-            <p>Ofrece tus servicios técnicos o tutorías directamente a los vecinos que te necesitan.</p>
-          </div>
-        </div>
+        <!-- Swiper Pagination -->
+        <div class="swiper-pagination"></div>
+        <!-- Swiper Navigation -->
+        <div class="swiper-button-prev"></div>
+        <div class="swiper-button-next"></div>
       </div>
 
       <div style="text-align:center; margin-top: 2.5rem;">
@@ -856,6 +872,13 @@ animation: bounce 1.4s ease-in-out infinite;
 
   <!-- ═══════════════════ COBERTURA ═══════════════════ -->
   <section class="coverage-v2 section" id="cobertura" data-testid="cobertura-section">
+
+      <div class="bg-shapes-container">
+        <div class="bg-glow bg-glow-1" style="background: #007aff; opacity: 0.15; top: 30%; right: -10%;"></div>
+        <div class="bg-glow bg-glow-2" style="background: #00d46e; opacity: 0.15; bottom: -10%; left: -10%;"></div>
+        <svg class="bg-shape" style="top: 15%; right: 15%; width: 100px; animation-delay: 1s;" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+      </div>
+
     <div class="container">
       <h2 class="section-title reveal-fade-up">Nuestra <span class="highlight">cobertura</span></h2>
       <p class="section-subtitle fade-in">Empezamos en Bucaramanga, el corazón de Santander. Pronto llegaremos a más ciudades.</p>
@@ -913,7 +936,7 @@ animation: bounce 1.4s ease-in-out infinite;
           <div class="testi-quote-icon">❝</div>
           <blockquote>"Llego cansada del trabajo y lo último que quiero es salir. Con BarrioYa pido del restaurante del barrio y en 15 minutos tengo mi cena en la puerta. ¡Es como tener el barrio en el celular!"</blockquote>
           <div class="testi-author">
-            <div class="testi-avatar" style="background: linear-gradient(135deg, #FF6F00, #FF9800);">👩‍💼</div>
+            <div class="testi-avatar"><img src="assets/avatar-maria.png" alt="María" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>
             <div>
               <div class="testi-name">María</div>
               <div class="testi-role">Profesional · Barrio Cabecera</div>
@@ -926,7 +949,7 @@ animation: bounce 1.4s ease-in-out infinite;
           <div class="testi-quote-icon">❝</div>
           <blockquote>"Trabajo desde casa y no puedo sacar a pasear a Rocky todos los días. El paseador de BarrioYa vive a 3 cuadras y ya se conocen. También me hacen mandados cuando no puedo salir."</blockquote>
           <div class="testi-author">
-            <div class="testi-avatar" style="background: linear-gradient(135deg, #00C853, #69F0AE);">👨‍💻</div>
+            <div class="testi-avatar"><img src="assets/avatar-josue.png" alt="Josué" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>
             <div>
               <div class="testi-name">Josué</div>
               <div class="testi-role">Home office · Barrio La Concordia</div>
@@ -939,7 +962,7 @@ animation: bounce 1.4s ease-in-out infinite;
           <div class="testi-quote-icon">❝</div>
           <blockquote>"Necesitábamos una solución local para entregas internas rápidas. BarrioYa nos conecta con mandaderos confiables del mismo sector. Eficiente y económico."</blockquote>
           <div class="testi-author">
-            <div class="testi-avatar" style="background: linear-gradient(135deg, #3B82F6, #60A5FA);">🏢</div>
+            <div class="testi-avatar"><img src="assets/avatar-3minutos.png" alt="3 Minutos" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>
             <div>
               <div class="testi-name">3 Minutos</div>
               <div class="testi-role">Empresa · Gestión de entregas internas</div>
@@ -1798,12 +1821,10 @@ animation: bounce 1.4s ease-in-out infinite;
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js')
+        navigator.serviceWorker.register('/sw.js?v=13')
           .then(reg => {
             console.log('[SW] Registered:', reg.scope);
-            // Force check for SW updates on every load
             reg.update();
-            // If a new SW is waiting, activate it immediately
             if (reg.waiting) {
               reg.waiting.postMessage({ type: 'SKIP_WAITING' });
             }
@@ -1842,53 +1863,14 @@ animation: bounce 1.4s ease-in-out infinite;
   <!-- ═══════════════════════════════════════════════════════════
        PRELOADER / SPLASH SCREEN – JavaScript
        ═══════════════════════════════════════════════════════════ -->
-  <script>
-    // ═══════════════════════════════════════════════════════════
-    // PRELOADER INITIALIZATION – Splash Screen BarrioYa
-    // ═══════════════════════════════════════════════════════════
-
-    const initPreloader = () => {
-      const preloader = document.getElementById('preloader');
-      const body = document.body;
-
-      if (!preloader) return;
-
-      // Set body overflow hidden while preloader is active
-      body.classList.add('preloader-active');
-
-      // Function to fade out preloader
-      const fadeOutPreloader = () => {
-        preloader.classList.add('fade-out');
-        
-        // Remove preloader-active class and restore scroll after animation
-        setTimeout(() => {
-          body.classList.remove('preloader-active');
-          body.style.overflow = '';
-        }, 800); // Match transition duration (0.8s)
-      };
-
-      // Trigger preloader fade-out after page load (2.5 seconds)
-      const preloaderDuration = 2500; // 2.5 seconds
-
-      // If page is already loaded (cached)
-      if (document.readyState === 'complete') {
-        setTimeout(fadeOutPreloader, preloaderDuration);
-      } else {
-        // Wait for page load
-        window.addEventListener('load', () => {
-          setTimeout(fadeOutPreloader, preloaderDuration);
-        }, { once: true });
-      }
-    };
-
-    // Initialize preloader immediately
-    initPreloader();
-  </script>
+  
 
 
   <!-- GSAP Animations -->
+  <!-- Swiper JS -->
+  <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
-  <script src="js/gsap-animations.js?v=34"></script>
+  <script src="js/gsap-animations.js?v=49"></script>
 </body>
 </html>
