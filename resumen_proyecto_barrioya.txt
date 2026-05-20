@@ -1,0 +1,114 @@
+========================================================================
+                     BARRIOYA - TU BARRIO EN TU CELULAR
+========================================================================
+
+BarrioYa es una SuperApp hiperlocal diseñada para digitalizar, conectar y
+dinamizar la economía de los barrios. El proyecto actúa como un puente
+directo entre los vecinos, los negocios locales (tiendas, restaurantes)
+y los proveedores de servicios del sector (paseadores de perros,
+plomeros, mandaderos) dentro de un radio estrecho (menos de 2 km),
+garantizando entregas en menos de 15 minutos y fomentando la confianza
+comunitaria.
+
+------------------------------------------------------------------------
+1. DESCRIPCIÓN GENERAL DEL PROYECTO
+------------------------------------------------------------------------
+* ¿Qué es?
+  Una plataforma web y móvil multi-servicio que consolida la oferta de
+  un vecindario. Es "el barrio en tu bolsillo".
+
+* El Problema que Resuelve:
+  - Las plataformas de delivery globales cobran comisiones altísimas
+    (hasta 30%) que ahogan a los pequeños negocios locales.
+  - Los vecinos sufren por tiempos de espera largos (45-60 min) y altos
+    costos de envío para distancias cortas.
+  - Falta de confianza al contratar servicios del hogar o paseadores de
+    mascotas externos.
+  - Los comercios de barrio (tiendas de abarrotes, panaderías) carecen
+    de herramientas de digitalización sencillas.
+
+* La Solución de BarrioYa:
+  - Red logística hiperlocal (radio de 2 km) que permite entregas
+    ultrarrápidas de comida y mandados en menos de 15 minutos.
+  - Una interfaz unificada donde el usuario puede comprar comida, pedir
+    un mandado, contratar un servicio técnico o reservar un paseador
+    de mascotas que vive a pocas cuadras.
+  - Comisiones justas y bajas que permiten la rentabilidad de las
+    tiendas de barrio.
+
+------------------------------------------------------------------------
+2. SECCIONES CLAVE DE LA PLATAFORMA
+------------------------------------------------------------------------
+* Pedidos & Tiendas:
+  Compra de alimentos en restaurantes locales, víveres en tiendas de
+  abarrotes, panaderías o fruterías del barrio.
+
+* Mandados & Mensajería:
+  Servicio rápido para comprar algo específico, pagar un recibo o llevar
+  un paquete a pocas cuadras, conectando con mandaderos locales de confianza.
+
+* Servicios del Hogar:
+  Acceso a profesionales del barrio calificados (limpieza, plomería,
+  electricidad, reparaciones) eliminando la incertidumbre de meter a
+  desconocidos a casa.
+
+* Mascotas:
+  Reserva de paseadores y cuidadores de mascotas que viven en el mismo
+  vecindario, garantizando un trato cercano y familiar.
+
+------------------------------------------------------------------------
+3. MODELO DE NEGOCIOS (MONETIZACIÓN)
+------------------------------------------------------------------------
+BarrioYa opera bajo un modelo híbrido de monetización diseñado para ser
+sostenible y justo con la comunidad local:
+
+A. COMISIÓN POR TRANSACCIÓN (Take Rate):
+   - BarrioYa cobra un porcentaje bajo y competitivo (entre 5% y 10%)
+     sobre el valor de cada venta realizada a través de la aplicación
+     por restaurantes y comercios aliados. Esto es significativamente menor
+     al 20-30% de los competidores tradicionales.
+
+B. TARIFAS DE ENVÍO HIPERLOCALES (Delivery Fees):
+   - Se cobra una tarifa fija de envío de bajo costo al cliente final por
+     cada pedido o mandado realizado.
+   - El 80% de esta tarifa va directamente al "mandadero" (mensajero)
+     del barrio, garantizando un empleo local digno y motivador, y el
+     20% restante queda en BarrioYa para soporte de la plataforma.
+
+C. SUSCRIPCIÓN PARA NEGOCIOS (SaaS / Premium):
+   - Modelo Freemium: Registro y catálogo básico gratuitos para cualquier
+     negocio del sector.
+   - Plan Premium (Suscripción mensual fija): Acceso a herramientas de
+     marketing avanzado, analíticas de ventas de sus clientes, prioridad
+     en la lista de búsqueda (posicionamiento patrocinado) y soporte
+     prioritario.
+
+D. PUBLICIDAD HIPERLOCAL (Sponsored Ads):
+   - Los comercios pueden pagar pequeños montos diarios para destacar
+     ofertas especiales o cupones dentro de su respectivo barrio,
+     llegando directamente al público objetivo a menos de 1 km a la redonda.
+
+E. SERVICIOS FINANCIEROS (Planes a Futuro):
+   - Integración de pasarelas de pago locales (como Nequi, Daviplata o
+     efectivo) para facilitar las transacciones en línea, cobrando un
+     fee muy bajo por procesamiento.
+
+------------------------------------------------------------------------
+4. PROPUESTA DE VALOR PARA LOS ACTORES
+------------------------------------------------------------------------
+* Para los Vecinos:
+  Rapidez extrema (menos de 15 min), envíos económicos, seguridad (el
+  mensajero o paseador es del mismo barrio) y apoyo directo a la economía
+  de sus vecinos.
+
+* Para los Negocios:
+  Digitalización sin costo inicial, comisiones justas, mayor visibilidad y
+  acceso a una flota compartida de mensajeros del barrio.
+
+* Para los Mandaderos / Prestadores de Servicios:
+  Trabajo flexible cerca de casa, distancias muy cortas que evitan el
+  desgaste físico y de vehículos, y el respaldo de una comunidad.
+
+========================================================================
+                       BARRIOYA: TU COMUNIDAD CONECTADA
+========================================================================
