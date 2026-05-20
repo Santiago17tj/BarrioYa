@@ -43,9 +43,6 @@
 
     // 5. Magnetic buttons (runs immediately, no scroll needed)
     initMagneticButtons();
-
-    // 6. Custom Cursor
-    initCustomCursor();
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -340,46 +337,6 @@
     setTimeout(function () {
       ScrollTrigger.refresh();
     }, 2000);
-  }
-
-  // ═══════════════════════════════════════════════════════════
-  // CUSTOM CURSOR
-  // High performance cursor tracking using GSAP quickTo
-  // ═══════════════════════════════════════════════════════════
-  function initCustomCursor() {
-    var cursorDot = document.querySelector('.cursor-dot');
-    var cursorRing = document.querySelector('.cursor-ring');
-    
-    // Only initialize if elements exist and device has a fine pointer (mouse)
-    if (!cursorDot || !cursorRing || window.matchMedia('(hover: none)').matches) return;
-
-    // Use GSAP quickTo for highly optimized mouse tracking (60fps+)
-    var xDot = gsap.quickTo(cursorDot, "left", {duration: 0.1, ease: "power3"});
-    var yDot = gsap.quickTo(cursorDot, "top", {duration: 0.1, ease: "power3"});
-    
-    var xRing = gsap.quickTo(cursorRing, "left", {duration: 0.3, ease: "power3"});
-    var yRing = gsap.quickTo(cursorRing, "top", {duration: 0.3, ease: "power3"});
-
-    window.addEventListener('mousemove', function(e) {
-      xDot(e.clientX);
-      yDot(e.clientY);
-      xRing(e.clientX);
-      yRing(e.clientY);
-    });
-
-    // Add hover effect for clickable elements
-    var clickables = document.querySelectorAll('a, button, input, textarea, select, [data-magnetic]');
-    
-    clickables.forEach(function(el) {
-      el.addEventListener('mouseenter', function() {
-        cursorDot.classList.add('cursor-hover');
-        cursorRing.classList.add('cursor-hover');
-      });
-      el.addEventListener('mouseleave', function() {
-        cursorDot.classList.remove('cursor-hover');
-        cursorRing.classList.remove('cursor-hover');
-      });
-    });
   }
 })();
 

@@ -384,6 +384,101 @@ const initApp = () => {
     const defaultMethod = document.getElementById('methodNequi');
     if (defaultMethod) defaultMethod.classList.add('selected');
   };
+
+  // ── CUSTOM CURSOR SYSTEM ──
+  // Vanilla JS high-performance cursor tracking using requestAnimationFrame and lerp
+  const initCustomCursor = () => {
+    // Only run if device supports hover interactions (desktop mice)
+    if (window.matchMedia('(hover: none)').matches) return;
+
+    let cursorDot = document.querySelector('.cursor-dot');
+    let cursorRing = document.querySelector('.cursor-ring');
+
+    // Create cursor elements dynamically if they do not exist
+    if (!cursorDot) {
+      cursorDot = document.createElement('div');
+      cursorDot.className = 'cursor-dot';
+      document.body.appendChild(cursorDot);
+    }
+    if (!cursorRing) {
+      cursorRing = document.createElement('div');
+      cursorRing.className = 'cursor-ring';
+      document.body.appendChild(cursorRing);
+    }
+
+    // Set class to hide default system pointer
+    document.body.classList.add('has-custom-cursor');
+
+    // Start coordinates offscreen so it doesn't flash on load
+    let mouseX = -100, mouseY = -100;
+    let dotX = -100, dotY = -100;
+    let ringX = -100, ringY = -100;
+    let hasMoved = false;
+
+    // Fast mousemove tracking
+    window.addEventListener('mousemove', (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+      
+      if (!hasMoved) {
+        hasMoved = true;
+        // Snap immediately to mouse on first move
+        dotX = mouseX;
+        dotY = mouseY;
+        ringX = mouseX;
+        ringY = mouseY;
+        document.body.classList.add('cursor-visible');
+      }
+    }, { passive: true });
+
+    // Hide custom cursor when mouse leaves window
+    document.addEventListener('mouseleave', () => {
+      document.body.classList.remove('cursor-visible');
+      hasMoved = false;
+      mouseX = -100;
+      mouseY = -100;
+    });
+
+    const tick = () => {
+      if (hasMoved) {
+        // High performance Linear Interpolation (lerp)
+        dotX += (mouseX - dotX) * 0.25;
+        dotY += (mouseY - dotY) * 0.25;
+        ringX += (mouseX - ringX) * 0.12;
+        ringY += (mouseY - ringY) * 0.12;
+
+        cursorDot.style.left = `${dotX}px`;
+        cursorDot.style.top = `${dotY}px`;
+        cursorRing.style.left = `${ringX}px`;
+        cursorRing.style.top = `${ringY}px`;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+
+    // Event delegation for cursor hover states (very lightweight)
+    document.body.addEventListener('mouseover', (e) => {
+      const el = e.target;
+      if (!el) return;
+      const clickable = el.closest('a, button, input, textarea, select, [data-magnetic], .product-card, .btn, .cart-item-btn, .payment-method, .navbar-logo');
+      if (clickable) {
+        cursorDot.classList.add('cursor-hover');
+        cursorRing.classList.add('cursor-hover');
+      }
+    });
+
+    document.body.addEventListener('mouseout', (e) => {
+      const el = e.target;
+      if (!el) return;
+      const clickable = el.closest('a, button, input, textarea, select, [data-magnetic], .product-card, .btn, .cart-item-btn, .payment-method, .navbar-logo');
+      if (clickable) {
+        cursorDot.classList.remove('cursor-hover');
+        cursorRing.classList.remove('cursor-hover');
+      }
+    });
+  };
+
+  initCustomCursor();
 }; // end initApp
 
 if (document.readyState === 'loading') {
