@@ -1015,10 +1015,10 @@ button {
 
 .chat-avatar img {
   width: 100%;
-  height: auto;
-  border-radius: 0;
+  height: 100%;
+  border-radius: 50%;
   object-fit: contain;
-  filter: brightness(10);
+  filter: brightness(1.1);
 }
 
 .chat-name {

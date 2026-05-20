@@ -12,7 +12,7 @@
   <meta property="og:description" content="Todo tu barrio en una sola app. Domicilios, mascotas, mandados y más en Bucaramanga.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://barrioya.com">
-  <meta property="og:image" content="assets/images/hero-mockup.png?v=50">
+  <meta property="og:image" content="assets/images/hero-mockup.png?v=51">
 
   <title>BarrioYa — La Superapp del Barrio | Bucaramanga</title>
 
@@ -32,16 +32,16 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
 
   <!-- Styles -->
-  <link rel="stylesheet" href="css/styles.css?v=50">
-  <link rel="stylesheet" href="css/cart.css?v=50">
-  <link rel="stylesheet" href="css/tracking.css?v=50">
-  <link rel="stylesheet" href="css/profile.css?v=50">
-  <link rel="stylesheet" href="admin/admin.css?v=50">
-  <link rel="stylesheet" href="css/bot-demo.css?v=50">
-  <link rel="stylesheet" href="css/landing-revamp.css?v=50">
+  <link rel="stylesheet" href="css/styles.css?v=51">
+  <link rel="stylesheet" href="css/cart.css?v=51">
+  <link rel="stylesheet" href="css/tracking.css?v=51">
+  <link rel="stylesheet" href="css/profile.css?v=51">
+  <link rel="stylesheet" href="admin/admin.css?v=51">
+  <link rel="stylesheet" href="css/bot-demo.css?v=51">
+  <link rel="stylesheet" href="css/landing-revamp.css?v=51">
   <!-- Swiper CSS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
-  <link rel="stylesheet" href="css/bot-demo-light.css?v=50">
+  <link rel="stylesheet" href="css/bot-demo-light.css?v=51">
 
   <!-- Chart.js (for Admin Dashboard) -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -409,7 +409,7 @@ animation: bounce 1.4s ease-in-out infinite;
     <div class="scroll-progress-container"><div class="scroll-progress-bar" id="scrollProgressBar"></div></div>
     <div class="container">
       <a href="index.html" aria-label="BarrioYa - Inicio" data-testid="navbar-logo-link">
-        <img src="assets/BarrioYalogo.png?v=50" alt="BarrioYa Logo" class="navbar-logo" data-testid="navbar-logo">
+        <img src="assets/BarrioYalogo.png?v=51" alt="BarrioYa Logo" class="navbar-logo" data-testid="navbar-logo">
       </a>
 
       <div class="navbar-links" id="navbarLinks">
@@ -776,7 +776,7 @@ animation: bounce 1.4s ease-in-out infinite;
           <div class="whatsapp-mockup">
             <div class="chat-header">
               <div class="chat-avatar">
-                <img src="assets/BarrioYalogo.png?v=50" alt="BarrioYa">
+                <img src="assets/BarrioYalogo.png?v=51" alt="BarrioYa">
               </div>
               <div>
                 <div class="chat-name">BarrioYa</div>
@@ -985,7 +985,7 @@ animation: bounce 1.4s ease-in-out infinite;
     <div class="container">
       <div class="footer-grid">
         <div class="footer-brand">
-          <img src="assets/BarrioYalogo.png?v=50" alt="BarrioYa Logo" class="footer-logo" data-testid="footer-logo" style="filter: brightness(1.05) contrast(1.05); background:#fff; padding:8px 14px; border-radius:12px; max-height:54px;">
+          <img src="assets/BarrioYalogo.png?v=51" alt="BarrioYa Logo" class="footer-logo" data-testid="footer-logo" style="filter: brightness(1.05) contrast(1.05); background:#fff; padding:8px 14px; border-radius:12px; max-height:54px;">
           <p>La Superapp del Barrio. Conectamos a tu comunidad con servicios hiperlocales en Bucaramanga.</p>
           <div class="footer-badges">
             <a href="#" class="footer-badge" aria-label="Descargar en App Store">
@@ -1167,12 +1167,26 @@ animation: bounce 1.4s ease-in-out infinite;
 
   </div>
 
-<section class="whatsapp-section section">
-    <div class="container">
+<section class="whatsapp-section section cta-barrio-bg" id="ctaBarrio">
+    <!-- Animated Barrio Background Elements -->
+    <div class="barrio-stars" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div class="barrio-clouds" aria-hidden="true">
+      <div class="barrio-cloud cloud-1"></div>
+      <div class="barrio-cloud cloud-2"></div>
+      <div class="barrio-cloud cloud-3"></div>
+    </div>
+    <div class="barrio-skyline" aria-hidden="true"></div>
+    <div class="barrio-skyline-glow" aria-hidden="true"></div>
+
+    <div class="container" style="position: relative; z-index: 5;">
       <div class="whatsapp-inner">
         <div>
-          <h2 class="section-title fade-in" style="color: white;">¿Listo para probar <span style="color: var(--color-primary-orange);">BarrioYa</span>?</h2>
-          <p class="section-subtitle fade-in">Escríbenos por WhatsApp y pide lo que necesites. Sin descargas, sin registro, sin complicaciones.</p>
+          <h2 class="section-title fade-in" style="color: white;">¿Listo para probar <span style="color: var(--by-amber);">BarrioYa</span>?</h2>
+          <p class="section-subtitle fade-in" style="color: rgba(255,255,255,0.85);">Escríbenos por WhatsApp y pide lo que necesites. Sin descargas, sin registro, sin complicaciones.</p>
           <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;" class="fade-in">
             <a href="https://wa.me/573046279171?text=Hola%20BarrioYa%2C%20quiero%20probar%20el%20servicio" 
                class="btn btn-accent" target="_blank" rel="noopener" id="serviciosWhatsappCta">
@@ -1823,10 +1837,10 @@ animation: bounce 1.4s ease-in-out infinite;
   </nav>
 
   <!-- Scripts -->
-  <script src="js/config.js?v=50"></script>
-  <script src="js/main.js?v=50"></script>
-  <script src="js/auth.js?v=50"></script>
-  <script src="js/cart.js?v=50"></script>
+  <script src="js/config.js?v=51"></script>
+  <script src="js/main.js?v=51"></script>
+  <script src="js/auth.js?v=51"></script>
+  <script src="js/cart.js?v=51"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
@@ -1863,11 +1877,11 @@ animation: bounce 1.4s ease-in-out infinite;
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""></script>
-  <script src="js/tracking.js?v=50"></script>
-  <script src="js/checkout.js?v=50"></script>
-  <script src="js/menu-page.js?v=50"></script>
-  <script src="js/bot-demo.js?v=50"></script>
-  <script src="js/router.js?v=50"></script>
+  <script src="js/tracking.js?v=51"></script>
+  <script src="js/checkout.js?v=51"></script>
+  <script src="js/menu-page.js?v=51"></script>
+  <script src="js/bot-demo.js?v=51"></script>
+  <script src="js/router.js?v=51"></script>
 
   <!-- ═══════════════════════════════════════════════════════════
        PRELOADER / SPLASH SCREEN – JavaScript
@@ -1880,6 +1894,6 @@ animation: bounce 1.4s ease-in-out infinite;
   <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
-  <script src="js/gsap-animations.js?v=50"></script>
+  <script src="js/gsap-animations.js?v=51"></script>
 </body>
 </html>

@@ -1,6 +1,8 @@
 /* ==========================================================
-   BarrioYa — Tracking JavaScript (v2 — Premium Animations)
-   Leaflet.js map with smooth real-time driver tracking
+   BarrioYa — Tracking JavaScript (v3 — Dynamic Routes)
+   Leaflet.js map with smooth real-time driver tracking.
+   Coordinates are now resolved dynamically via geocoding
+   instead of being hardcoded.
    ========================================================== */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -77,55 +79,77 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // ── Bucaramanga Coordinates ──
-  // Origin: Panadería Don José (Cabecera area)
-  const ORIGIN = { lat: 7.1180, lng: -73.1140 };
-  // Destination: Customer (Sotomayor area)
-  const DESTINATION = { lat: 7.1095, lng: -73.1060 };
+  // ══════════════════════════════════════════════════════════
+  //  DYNAMIC TRACKING SYSTEM
+  //  Geocodes the delivery address, picks a store origin,
+  //  generates an interpolated route, and animates the driver.
+  // ══════════════════════════════════════════════════════════
 
-  // Simulated route waypoints through Bucaramanga streets (densified for smoothness)
-  const ROUTE_POINTS = [
-    { lat: 7.1180, lng: -73.1140 },
-    { lat: 7.11785, lng: -73.11385 },
-    { lat: 7.1177, lng: -73.1137 },
-    { lat: 7.11755, lng: -73.11345 },
-    { lat: 7.1174, lng: -73.1132 },
-    { lat: 7.1172, lng: -73.1129 },
-    { lat: 7.1170, lng: -73.1126 },
-    { lat: 7.1168, lng: -73.1124 },
-    { lat: 7.1166, lng: -73.1122 },
-    { lat: 7.1163, lng: -73.1120 },
-    { lat: 7.1160, lng: -73.1118 },
-    { lat: 7.1157, lng: -73.1116 },
-    { lat: 7.1154, lng: -73.1114 },
-    { lat: 7.1151, lng: -73.1112 },
-    { lat: 7.1148, lng: -73.1110 },
-    { lat: 7.1146, lng: -73.1108 },
-    { lat: 7.1143, lng: -73.1106 },
-    { lat: 7.1140, lng: -73.1105 },
-    { lat: 7.1138, lng: -73.1103 },
-    { lat: 7.1135, lng: -73.1101 },
-    { lat: 7.1132, lng: -73.1099 },
-    { lat: 7.1130, lng: -73.1097 },
-    { lat: 7.1128, lng: -73.1095 },
-    { lat: 7.1126, lng: -73.1093 },
-    { lat: 7.1124, lng: -73.1091 },
-    { lat: 7.1122, lng: -73.1089 },
-    { lat: 7.1120, lng: -73.1087 },
-    { lat: 7.1118, lng: -73.1085 },
-    { lat: 7.1116, lng: -73.1083 },
-    { lat: 7.1114, lng: -73.1081 },
-    { lat: 7.1112, lng: -73.1079 },
-    { lat: 7.1110, lng: -73.1077 },
-    { lat: 7.1108, lng: -73.1075 },
-    { lat: 7.1106, lng: -73.1072 },
-    { lat: 7.1104, lng: -73.1070 },
-    { lat: 7.1102, lng: -73.1068 },
-    { lat: 7.1100, lng: -73.1065 },
-    { lat: 7.1098, lng: -73.1063 },
-    { lat: 7.1096, lng: -73.1061 },
-    { lat: 7.1095, lng: -73.1060 }
+  // ── Known Bucaramanga Stores (origin candidates) ──
+  const STORES = [
+    { lat: 7.1180, lng: -73.1140, name: 'Panadería Don José' },
+    { lat: 7.1254, lng: -73.1198, name: 'Tienda El Centro' },
+    { lat: 7.1300, lng: -73.1150, name: 'Mini Mercado San Francisco' },
+    { lat: 7.1200, lng: -73.1250, name: 'Supermercado La 36' },
+    { lat: 7.1130, lng: -73.1080, name: 'Farmacia Sotomayor' },
   ];
+
+  // ── Geocode an address using the Nominatim API ──
+  async function geocodeAddress(address) {
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
+        address + ', Bucaramanga, Colombia'
+      )}&format=json&limit=1&bounded=1&viewbox=-73.17,7.18,-73.05,7.06`;
+
+      const response = await fetch(url, {
+        headers: { 'Accept': 'application/json' }
+      });
+      const results = await response.json();
+
+      if (results && results.length > 0) {
+        return {
+          lat: parseFloat(results[0].lat),
+          lng: parseFloat(results[0].lon)
+        };
+      }
+      return null;
+    } catch (err) {
+      console.warn('[tracking] Geocoding failed:', err);
+      return null;
+    }
+  }
+
+  // ── Generate interpolated route between two points ──
+  // Adds slight random jitter so the path looks like it follows
+  // streets rather than a perfectly straight line.
+  function generateRoute(start, end, numPoints = 40) {
+    const points = [];
+    for (let i = 0; i <= numPoints; i++) {
+      const t = i / numPoints;
+      // Base interpolation
+      let lat = start.lat + (end.lat - start.lat) * t;
+      let lng = start.lng + (end.lng - start.lng) * t;
+
+      // Add street-like jitter (skip first and last points to
+      // keep origin/destination exact)
+      if (i > 0 && i < numPoints) {
+        lat += (Math.random() - 0.5) * 0.0006; // ±0.0003
+        lng += (Math.random() - 0.5) * 0.0006;
+      }
+
+      points.push({ lat, lng });
+    }
+    return points;
+  }
+
+  // ── Random destination fallback within ~2 km of city center ──
+  function getRandomDestination() {
+    const CENTER = { lat: 7.1254, lng: -73.1198 };
+    return {
+      lat: CENTER.lat + (Math.random() - 0.5) * 0.016, // ±0.008
+      lng: CENTER.lng + (Math.random() - 0.5) * 0.016
+    };
+  }
 
   // ── Custom SVG Motorcycle Icon ──
   const MOTO_SVG = `
@@ -135,18 +159,6 @@ document.addEventListener('DOMContentLoaded', () => {
       <path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5V14l-3-3 4-3 2 3h2"/>
       <path d="M5.5 17.5h0"/>
     </svg>`;
-
-  // ── Initialize Leaflet Map (centered on Bucaramanga) ──
-  const map = L.map('map', {
-    zoomControl: true,
-    attributionControl: true
-  }).setView([7.1140, -73.1100], 15);
-
-  // OpenStreetMap Tiles (free, no API key needed)
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    maxZoom: 19
-  }).addTo(map);
 
   // ── Custom Icon Factory ──
   function createDivIcon(className, content) {
@@ -158,45 +170,6 @@ document.addEventListener('DOMContentLoaded', () => {
       popupAnchor: [0, -25]
     });
   }
-
-  // ── Markers ──
-  // Origin marker (restaurant/store)
-  const originMarker = L.marker([ORIGIN.lat, ORIGIN.lng], {
-    icon: createDivIcon('marker-origin', '🏪')
-  }).addTo(map).bindPopup('<strong>Panadería Don José</strong><br>Punto de recogida');
-
-  // Destination marker (customer)
-  const destMarker = L.marker([DESTINATION.lat, DESTINATION.lng], {
-    icon: createDivIcon('marker-destination', '📍')
-  }).addTo(map).bindPopup('<strong>Tu ubicación</strong><br>Punto de entrega');
-
-  // Driver marker — uses custom SVG motorcycle
-  const driverMarker = L.marker([ROUTE_POINTS[0].lat, ROUTE_POINTS[0].lng], {
-    icon: createDivIcon('marker-driver', MOTO_SVG),
-    zIndexOffset: 1000
-  }).addTo(map).bindPopup('<strong>Carlos Ramírez</strong><br>Tu domiciliario');
-
-  // ── Draw Route Line (remaining path — dashed) ──
-  const routeLatLngs = ROUTE_POINTS.map(p => [p.lat, p.lng]);
-  const routeLine = L.polyline(routeLatLngs, {
-    color: '#00C853',
-    weight: 5,
-    opacity: 0.35,
-    dashArray: '10, 8',
-    lineCap: 'round'
-  }).addTo(map);
-
-  // Traveled path (solid, glowing)
-  const traveledLine = L.polyline([], {
-    color: '#00C853',
-    weight: 6,
-    opacity: 1,
-    lineCap: 'round'
-  }).addTo(map);
-
-  // Fit map to show entire route
-  const bounds = L.latLngBounds(routeLatLngs);
-  map.fitBounds(bounds.pad(0.15));
 
   // ── Smooth Interpolation Helper ──
   function lerp(a, b, t) {
@@ -225,126 +198,239 @@ document.addEventListener('DOMContentLoaded', () => {
     requestAnimationFrame(animate);
   }
 
-  // ── Tracking Simulation ──
-  let currentPointIndex = 0;
-  const totalPoints = ROUTE_POINTS.length;
-  const MOVE_INTERVAL = 2000; // ms between movements
-  const SMOOTH_DURATION = 1600; // ms for smooth animation
-  const ETA_START = 12; // minutes
+  // ══════════════════════════════════════════════════════════
+  //  MAIN INIT — resolve coordinates, build map, animate
+  // ══════════════════════════════════════════════════════════
+  async function initTracking() {
 
-  const etaValueEl = document.getElementById('etaValue');
-  const statusTimeline = document.getElementById('statusTimeline');
+    // ── 1. Determine DESTINATION (from order address or fallback) ──
+    let destination = null;
+    let orderData = {};
+    try {
+      orderData = JSON.parse(localStorage.getItem('barrioya_last_order') || '{}');
+    } catch (_) { /* ignore */ }
 
-  function updateETA() {
-    const remaining = totalPoints - currentPointIndex - 1;
-    const etaMin = Math.max(1, Math.round((remaining / totalPoints) * ETA_START));
+    const address = orderData.address || null;
 
-    if (etaValueEl) {
-      etaValueEl.innerHTML = `${etaMin} <span>min</span>`;
+    if (address) {
+      console.log('[tracking] Geocoding address:', address);
+      destination = await geocodeAddress(address);
     }
-  }
 
-  function updateStatus(step) {
-    const steps = statusTimeline.querySelectorAll('.status-step');
-    const stepMap = { confirmed: 0, preparing: 1, onway: 2, delivered: 3 };
-    const idx = stepMap[step];
+    if (!destination) {
+      console.log('[tracking] Using random destination fallback');
+      destination = getRandomDestination();
+    }
 
-    steps.forEach((s, i) => {
-      s.classList.remove('completed', 'active', 'pending');
-      const timeP = s.querySelector('.status-info p');
-      
-      if (i < idx) {
-        s.classList.add('completed');
-        s.querySelector('.status-dot').textContent = '✓';
-        if (timeP && timeP.textContent.includes('AM')) {
-           // Keep hardcoded times for past steps if they exist, or update them
-        }
-      } else if (i === idx) {
-        s.classList.add('active');
-        if (timeP && i === 2) timeP.textContent = 'Carlos está en camino';
-      } else {
-        s.classList.add('pending');
+    // ── 2. Determine ORIGIN (match shop name or pick random store) ──
+    let origin = null;
+    let storeName = 'Tienda';
+
+    if (orderData.shop) {
+      // Try to find a store whose name matches the order's shop
+      const match = STORES.find(s =>
+        s.name.toLowerCase().includes(orderData.shop.toLowerCase()) ||
+        orderData.shop.toLowerCase().includes(s.name.toLowerCase())
+      );
+      if (match) {
+        origin = { lat: match.lat, lng: match.lng };
+        storeName = match.name;
       }
-    });
-  }
+    }
 
-  function animateDriver() {
-    if (currentPointIndex >= totalPoints - 1) {
-      // Arrived!
-      updateStatus('delivered');
+    if (!origin) {
+      // Pick a random store from the list
+      const picked = STORES[Math.floor(Math.random() * STORES.length)];
+      origin = { lat: picked.lat, lng: picked.lng };
+      storeName = picked.name;
+    }
+
+    console.log('[tracking] Origin:', storeName, origin);
+    console.log('[tracking] Destination:', destination);
+
+    // ── 3. Generate route waypoints ──
+    const ROUTE_POINTS = generateRoute(origin, destination, 40);
+
+    // ── 4. Initialize Leaflet Map (centered on Bucaramanga) ──
+    const midLat = (origin.lat + destination.lat) / 2;
+    const midLng = (origin.lng + destination.lng) / 2;
+
+    const map = L.map('map', {
+      zoomControl: true,
+      attributionControl: true
+    }).setView([midLat, midLng], 15);
+
+    // OpenStreetMap Tiles (free, no API key needed)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19
+    }).addTo(map);
+
+    // ── 5. Markers ──
+    // Origin marker (restaurant/store)
+    const originMarker = L.marker([origin.lat, origin.lng], {
+      icon: createDivIcon('marker-origin', '🏪')
+    }).addTo(map).bindPopup(`<strong>${storeName}</strong><br>Punto de recogida`);
+
+    // Destination marker (customer)
+    const destMarker = L.marker([destination.lat, destination.lng], {
+      icon: createDivIcon('marker-destination', '📍')
+    }).addTo(map).bindPopup('<strong>Tu ubicación</strong><br>Punto de entrega');
+
+    // Driver marker — uses custom SVG motorcycle
+    const driverMarker = L.marker([ROUTE_POINTS[0].lat, ROUTE_POINTS[0].lng], {
+      icon: createDivIcon('marker-driver', MOTO_SVG),
+      zIndexOffset: 1000
+    }).addTo(map).bindPopup('<strong>Carlos Ramírez</strong><br>Tu domiciliario');
+
+    // ── 6. Draw Route Line (remaining path — dashed) ──
+    const routeLatLngs = ROUTE_POINTS.map(p => [p.lat, p.lng]);
+    const routeLine = L.polyline(routeLatLngs, {
+      color: '#00C853',
+      weight: 5,
+      opacity: 0.35,
+      dashArray: '10, 8',
+      lineCap: 'round'
+    }).addTo(map);
+
+    // Traveled path (solid, glowing)
+    const traveledLine = L.polyline([], {
+      color: '#00C853',
+      weight: 6,
+      opacity: 1,
+      lineCap: 'round'
+    }).addTo(map);
+
+    // Fit map to show entire route
+    const bounds = L.latLngBounds(routeLatLngs);
+    map.fitBounds(bounds.pad(0.15));
+
+    // ── 7. Tracking Simulation ──
+    let currentPointIndex = 0;
+    const totalPoints = ROUTE_POINTS.length;
+    const MOVE_INTERVAL = 2000;   // ms between movements
+    const SMOOTH_DURATION = 1600; // ms for smooth animation
+    const ETA_START = 12;         // minutes
+
+    const etaValueEl = document.getElementById('etaValue');
+    const statusTimeline = document.getElementById('statusTimeline');
+
+    function updateETA() {
+      const remaining = totalPoints - currentPointIndex - 1;
+      const etaMin = Math.max(1, Math.round((remaining / totalPoints) * ETA_START));
+
       if (etaValueEl) {
-        etaValueEl.innerHTML = '¡Llegó! 🎉';
-        etaValueEl.style.fontSize = '1.5rem';
+        etaValueEl.innerHTML = `${etaMin} <span>min</span>`;
       }
-
-      // Update the panel header
-      const panelHeader = document.querySelector('.panel-header h2');
-      if (panelHeader) {
-        panelHeader.textContent = '¡Tu pedido ha llegado! 🎉';
-      }
-
-      // Update delivered step info
-      const deliveredStep = statusTimeline.querySelector('[data-step="delivered"]');
-      if (deliveredStep) {
-        deliveredStep.classList.remove('pending', 'active');
-        deliveredStep.classList.add('completed');
-        deliveredStep.querySelector('.status-dot').textContent = '✓';
-        const deliveredP = document.getElementById('deliveredTime');
-        if (deliveredP) deliveredP.textContent = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-      }
-
-      // Confetti-like celebration pulse
-      const etaCard = document.querySelector('.eta-card');
-      if (etaCard) {
-        etaCard.style.background = 'linear-gradient(135deg, #C8E6C9, #A5D6A7)';
-        etaCard.style.animation = 'celebratePulse 0.6s ease';
-      }
-      return;
     }
 
-    const fromPoint = ROUTE_POINTS[currentPointIndex];
-    currentPointIndex++;
-    const toPoint = ROUTE_POINTS[currentPointIndex];
+    function updateStatus(step) {
+      const steps = statusTimeline.querySelectorAll('.status-step');
+      const stepMap = { confirmed: 0, preparing: 1, onway: 2, delivered: 3 };
+      const idx = stepMap[step];
 
-    // Smooth CSS-like movement via requestAnimationFrame
-    smoothMove(driverMarker, fromPoint, toPoint, SMOOTH_DURATION, () => {
-      // Update traveled path
-      const traveled = ROUTE_POINTS.slice(0, currentPointIndex + 1).map(p => [p.lat, p.lng]);
-      traveledLine.setLatLngs(traveled);
+      steps.forEach((s, i) => {
+        s.classList.remove('completed', 'active', 'pending');
+        const timeP = s.querySelector('.status-info p');
+        
+        if (i < idx) {
+          s.classList.add('completed');
+          s.querySelector('.status-dot').textContent = '✓';
+          if (timeP && timeP.textContent.includes('AM')) {
+             // Keep hardcoded times for past steps if they exist, or update them
+          }
+        } else if (i === idx) {
+          s.classList.add('active');
+          if (timeP && i === 2) timeP.textContent = 'Carlos está en camino';
+        } else {
+          s.classList.add('pending');
+        }
+      });
+    }
 
-      // Softly center map on driver if near edge
-      const driverLatLng = driverMarker.getLatLng();
-      const mapBounds = map.getBounds();
-      const padded = mapBounds.pad(-0.2); // Inner bounds
-      if (!padded.contains(driverLatLng)) {
-        map.panTo(driverLatLng, { animate: true, duration: 0.8 });
+    function animateDriver() {
+      if (currentPointIndex >= totalPoints - 1) {
+        // Arrived!
+        updateStatus('delivered');
+        if (etaValueEl) {
+          etaValueEl.innerHTML = '¡Llegó! 🎉';
+          etaValueEl.style.fontSize = '1.5rem';
+        }
+
+        // Update the panel header
+        const panelHeader = document.querySelector('.panel-header h2');
+        if (panelHeader) {
+          panelHeader.textContent = '¡Tu pedido ha llegado! 🎉';
+        }
+
+        // Update delivered step info
+        const deliveredStep = statusTimeline.querySelector('[data-step="delivered"]');
+        if (deliveredStep) {
+          deliveredStep.classList.remove('pending', 'active');
+          deliveredStep.classList.add('completed');
+          deliveredStep.querySelector('.status-dot').textContent = '✓';
+          const deliveredP = document.getElementById('deliveredTime');
+          if (deliveredP) deliveredP.textContent = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // Confetti-like celebration pulse
+        const etaCard = document.querySelector('.eta-card');
+        if (etaCard) {
+          etaCard.style.background = 'linear-gradient(135deg, #C8E6C9, #A5D6A7)';
+          etaCard.style.animation = 'celebratePulse 0.6s ease';
+        }
+        return;
       }
 
-      updateETA();
+      const fromPoint = ROUTE_POINTS[currentPointIndex];
+      currentPointIndex++;
+      const toPoint = ROUTE_POINTS[currentPointIndex];
+
+      // Smooth CSS-like movement via requestAnimationFrame
+      smoothMove(driverMarker, fromPoint, toPoint, SMOOTH_DURATION, () => {
+        // Update traveled path
+        const traveled = ROUTE_POINTS.slice(0, currentPointIndex + 1).map(p => [p.lat, p.lng]);
+        traveledLine.setLatLngs(traveled);
+
+        // Softly center map on driver if near edge
+        const driverLatLng = driverMarker.getLatLng();
+        const mapBounds = map.getBounds();
+        const padded = mapBounds.pad(-0.2); // Inner bounds
+        if (!padded.contains(driverLatLng)) {
+          map.panTo(driverLatLng, { animate: true, duration: 0.8 });
+        }
+
+        updateETA();
+      });
+
+      // Schedule next movement
+      setTimeout(animateDriver, MOVE_INTERVAL);
+    }
+
+    // ── 8. Start simulation ──
+    updateStatus('onway');
+    updateETA();
+
+    // FIX: Invalidate map size to prevent gray areas
+    setTimeout(() => {
+      map.invalidateSize();
+    }, 500);
+
+    setTimeout(() => {
+      animateDriver();
+    }, 2000);
+
+    // ── Resize Handler (fix Leaflet rendering on resize) ──
+    window.addEventListener('resize', () => {
+      setTimeout(() => map.invalidateSize(), 100);
     });
 
-    // Schedule next movement
-    setTimeout(animateDriver, MOVE_INTERVAL);
-  }
+  } // end initTracking
 
-  // Start simulation after a short delay
-  updateStatus('onway');
-  updateETA();
-
-  // FIX: Invalidate map size to prevent gray areas
-  setTimeout(() => {
-    map.invalidateSize();
-  }, 500);
-
-  setTimeout(() => {
-    animateDriver();
-  }, 2000);
-
-
-  // ── Resize Handler (fix Leaflet rendering on resize) ──
-  window.addEventListener('resize', () => {
-    setTimeout(() => map.invalidateSize(), 100);
-  });
+  // ══════════════════════════════════════════════════════════
+  //  Launch the dynamic tracking system
+  // ══════════════════════════════════════════════════════════
+  initTracking();
 
   // ── Google Maps Fallback (ready for future API key) ──
   // To switch to Google Maps:
