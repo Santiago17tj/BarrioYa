@@ -3918,16 +3918,12 @@ body.page-loaded .page-entrance:nth-child(4) { transition-delay: 0.4s; }
 
 
 
-/* Hide default cursor on desktop */
-
+/* Hide default cursor on desktop when custom cursor is active */
 @media (hover: hover) and (pointer: fine) {
-
-  * {
-
+  body.has-custom-cursor,
+  body.has-custom-cursor * {
     cursor: none !important;
-
   }
-
 }
 
 
