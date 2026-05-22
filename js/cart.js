@@ -324,7 +324,16 @@ window.cartManager = new CartManager();
     badge.style.display = count > 0 ? 'flex' : 'none';
     fab.classList.remove('bounce');
     void fab.offsetWidth;
-    if (count > 0) fab.classList.add('bounce');
+    if (count > 0) {
+      fab.classList.add('bounce');
+      // Tactile GSAP spring scale animation on the badge when quantity changes
+      if (typeof gsap !== 'undefined' && badge) {
+        gsap.fromTo(badge, 
+          { scale: 0.4 }, 
+          { scale: 1.25, duration: 0.2, yoyo: true, repeat: 1, ease: "back.out(2)" }
+        );
+      }
+    }
   }
 
   window.cartUI = {
