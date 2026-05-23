@@ -5851,37 +5851,14 @@ body {
 }
 
 
-/* ── 3. Page Fade-In / Fade-Out Transitions ──
-   Body fades in smoothly on load, preventing the abrupt flash. */
+/* ── 3. Page Fade-Out Transition ──
+   JS adds .page-exit class when navigating away. 
+   NOTE: We do NOT animate body on load (pageFadeIn) because
+   transform/opacity on body breaks position:fixed cursors. 
+   The preloader already handles the page entrance. */
 
-body {
-  animation: pageFadeIn 0.5s ease forwards;
-}
-
-@keyframes pageFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* When navigating away, JS adds .page-exit class */
 body.page-exit {
-  animation: pageFadeOut 0.3s ease forwards !important;
-}
-
-@keyframes pageFadeOut {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
 
