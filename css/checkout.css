@@ -88,6 +88,14 @@
   border-color: var(--color-primary);
   background: rgba(0, 200, 83, 0.06);
   box-shadow: 0 0 0 3px rgba(0, 200, 83, 0.15);
+  animation: methodBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes methodBounce {
+  0%   { transform: scale(0.92); }
+  40%  { transform: scale(1.06); }
+  70%  { transform: scale(0.97); }
+  100% { transform: scale(1); }
 }
 
 .payment-method .method-icon {
@@ -345,21 +353,86 @@
 }
 
 .success-icon-container {
-  width: 80px;
-  height: 80px;
-  background: rgba(0, 200, 83, 0.1);
-  color: var(--color-primary);
+  width: 90px;
+  height: 90px;
+  background: linear-gradient(135deg, rgba(0, 200, 83, 0.12), rgba(0, 200, 83, 0.05));
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0 auto 1.5rem;
-  font-size: 2.5rem;
-  animation: iconPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  animation: iconPop 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  position: relative;
+}
+
+/* Animated SVG Checkmark */
+.success-icon-container .check-svg {
+  width: 44px;
+  height: 44px;
+}
+
+.success-icon-container .check-svg .check-path {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+}
+
+.checkout-success.show .check-svg .check-path {
+  animation: drawCheck 0.6s 0.4s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+/* Circular ring behind the checkmark */
+.success-icon-container .check-svg .check-circle {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-dasharray: 166;
+  stroke-dashoffset: 166;
+  opacity: 0.3;
+}
+
+.checkout-success.show .check-svg .check-circle {
+  animation: drawCircle 0.8s 0.15s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+@keyframes drawCheck {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes drawCircle {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Celebratory particle burst around the icon */
+.success-icon-container::before {
+  content: '';
+  position: absolute;
+  width: 120%;
+  height: 120%;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 200, 83, 0.25);
+  animation: celebrationRing 1s 0.3s ease-out forwards;
+  opacity: 0;
+}
+
+@keyframes celebrationRing {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
 }
 
 @keyframes iconPop {
   0% { transform: scale(0); }
+  50% { transform: scale(1.1); }
   100% { transform: scale(1); }
 }
 
@@ -368,6 +441,7 @@
   font-weight: 800;
   margin-bottom: 0.75rem;
   color: var(--color-text-dark);
+  animation: textFadeUp 0.5s 0.6s ease both;
 }
 
 .checkout-success p {
@@ -375,6 +449,22 @@
   margin-bottom: 2rem;
   font-size: 1.1rem;
   line-height: 1.6;
+  animation: textFadeUp 0.5s 0.75s ease both;
+}
+
+.checkout-success .btn {
+  animation: textFadeUp 0.5s 0.9s ease both;
+}
+
+@keyframes textFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .demo-banner {

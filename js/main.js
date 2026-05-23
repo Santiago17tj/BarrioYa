@@ -386,6 +386,30 @@ const initApp = () => {
   };
 
   // Custom cursor has been modularized into js/custom-cursor.js
+
+  // ══════════════════════════════════════════════════════════
+  // PAGE TRANSITION — Smooth fade-out on internal navigation
+  // ══════════════════════════════════════════════════════════
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href]');
+    if (!link) return;
+
+    const href = link.getAttribute('href');
+    // Only handle local .html pages (not anchors, external URLs, or hashes)
+    if (!href) return;
+    if (href.startsWith('#') || href.startsWith('http') || href.startsWith('mailto') || href.startsWith('tel') || href.startsWith('javascript')) return;
+    if (link.target === '_blank') return;
+
+    // Only intercept if it's a local page navigation (.html file)
+    if (href.includes('.html')) {
+      e.preventDefault();
+      document.body.classList.add('page-exit');
+      setTimeout(() => {
+        window.location.href = href;
+      }, 300);
+    }
+  });
+
 }; // end initApp
 
 if (document.readyState === 'loading') {
