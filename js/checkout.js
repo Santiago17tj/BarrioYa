@@ -34,6 +34,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (checkoutSuccess) checkoutSuccess.classList.remove('show');
     if (payBtn) {
       payBtn.disabled = false;
+      payBtn.style.opacity = '';
+      payBtn.style.cursor = '';
       payBtn.innerHTML = `
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
@@ -46,9 +48,31 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderOrderFromCart() {
     const cart = window.cartManager;
     
-    // Si el carrito está vacío, no renderizamos pero aseguramos que el UI esté limpio si volvemos
+    // Si el carrito está vacío, renderizamos un estado vacío amigable
     if (!cart || cart.isEmpty()) {
       resetCheckoutUI();
+      const orderCard = document.querySelector('.order-card');
+      if (orderCard) {
+        orderCard.innerHTML = `
+          <h2>🛒 Tu pedido</h2>
+          <div style="text-align: center; padding: 2rem 1rem;">
+            <p style="color: var(--color-text-light); margin-bottom: 1.2rem; font-size: 0.9rem;">Tu carrito está vacío</p>
+            <a href="servicios.html" class="btn btn-primary" style="font-size: 0.8rem; padding: 0.6rem 1.2rem; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+              Ir a servicios
+            </a>
+          </div>
+        `;
+      }
+      if (payBtn) {
+        payBtn.disabled = true;
+        payBtn.style.opacity = '0.5';
+        payBtn.style.cursor = 'not-allowed';
+        payBtn.innerHTML = `
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Carrito vacío
+        `;
+      }
       return;
     }
 

@@ -1358,9 +1358,9 @@ animation: bounce 1.4s ease-in-out infinite;
           <span>Tus datos están protegidos. Este pago es procesado de forma segura con encriptación SSL.</span>
         </div>
 
-        <button class="pay-btn" id="payBtn">
+        <button class="pay-btn" id="payBtn" disabled style="opacity: 0.5; cursor: not-allowed;">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          Pagar $17.500
+          Cargando...
         </button>
       </div>
 
@@ -1368,43 +1368,8 @@ animation: bounce 1.4s ease-in-out infinite;
       <div class="order-sidebar">
         <div class="order-card">
           <h2>🛒 Tu pedido</h2>
-          <div class="shop-name">🏪 Panadería Don José</div>
-
-          <div class="checkout-item">
-            <div class="item-name">
-              <span class="item-qty">3x</span> Empanada de carne
-            </div>
-            <div>$6.000</div>
-          </div>
-          <div class="checkout-item">
-            <div class="item-name">
-              <span class="item-qty">2x</span> Jugo de lulo
-            </div>
-            <div>$5.000</div>
-          </div>
-          <div class="checkout-item">
-            <div class="item-name">
-              <span class="item-qty">4x</span> Pan de bono
-            </div>
-            <div>$4.000</div>
-          </div>
-
-          <div class="summary-divider"></div>
-          <div class="summary-row">
-            <span>Subtotal</span>
-            <span>$15.000</span>
-          </div>
-          <div class="summary-row">
-            <span>Envío</span>
-            <span>$2.500</span>
-          </div>
-          <div class="summary-row total">
-            <span>Total</span>
-            <span>$17.500</span>
-          </div>
-
-          <div class="delivery-info">
-            📍 Calle 45 #28-30, Cabecera, Bucaramanga
+          <div style="text-align: center; padding: 2rem 1rem;">
+            <p style="color: var(--color-text-light); margin-bottom: 1.2rem; font-size: 0.9rem;">Cargando tu pedido...</p>
           </div>
         </div>
       </div>
