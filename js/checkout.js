@@ -308,6 +308,7 @@ function initCheckout() {
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
+}
 
   // ── Wompi Integration Ready ──
   // To integrate Wompi:
