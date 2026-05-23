@@ -395,3 +395,24 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* On desktop, show button in sidebar, hide button in form */
+@media (min-width: 769px) {
+  .pay-btn--form {
+    display: none !important;
+  }
+  .pay-btn--sidebar {
+    display: flex !important;
+    margin-top: 1.5rem;
+  }
+}
+
+/* On mobile, show button in form, hide button in sidebar */
+@media (max-width: 768px) {
+  .pay-btn--form {
+    display: flex !important;
+  }
+  .pay-btn--sidebar {
+    display: none !important;
+  }
+}

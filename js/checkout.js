@@ -17,6 +17,33 @@ function initCheckout() {
 
   let selectedMethod = 'nequi';
 
+  function updateAllPayButtons(options) {
+    const buttons = document.querySelectorAll('.pay-btn');
+    buttons.forEach(btn => {
+      if (options.disabled !== undefined) {
+        btn.disabled = options.disabled;
+        if (options.disabled) {
+          btn.style.opacity = '0.5';
+          btn.style.cursor = 'not-allowed';
+          btn.style.transform = 'none';
+          btn.style.boxShadow = 'none';
+        } else {
+          btn.style.opacity = '';
+          btn.style.cursor = '';
+        }
+      }
+      if (options.html !== undefined) {
+        btn.innerHTML = options.html;
+      }
+      if (options.background !== undefined) {
+        btn.style.background = options.background;
+      }
+      if (options.transform !== undefined) {
+        btn.style.transform = options.transform;
+      }
+    });
+  }
+
   // ══════════════════════════════════════
   // RENDER ORDER FROM CART (localStorage)
   // ══════════════════════════════════════
@@ -32,17 +59,18 @@ function initCheckout() {
     if (orderSidebar) orderSidebar.style.display = '';
     if (checkoutHeader) checkoutHeader.style.display = '';
     if (checkoutSuccess) checkoutSuccess.classList.remove('show');
-    if (payBtn) {
-      payBtn.disabled = false;
-      payBtn.style.opacity = '';
-      payBtn.style.cursor = '';
-      payBtn.innerHTML = `
+    
+    updateAllPayButtons({
+      disabled: false,
+      background: '',
+      transform: '',
+      html: `
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
         </svg>
         Pagar
-      `;
-    }
+      `
+    });
   }
 
   function renderOrderFromCart() {
@@ -64,15 +92,13 @@ function initCheckout() {
           </div>
         `;
       }
-      if (payBtn) {
-        payBtn.disabled = true;
-        payBtn.style.opacity = '0.5';
-        payBtn.style.cursor = 'not-allowed';
-        payBtn.innerHTML = `
+      updateAllPayButtons({
+        disabled: true,
+        html: `
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           Carrito vacío
-        `;
-      }
+        `
+      });
       return;
     }
 
@@ -94,7 +120,7 @@ function initCheckout() {
       </div>
     `).join('');
 
-    // Render full order card
+    // Render full order card including the sidebar pay button
     orderCard.innerHTML = `
       <h2>🛒 Tu pedido</h2>
       ${cart.businessName ? `<div class="shop-name">🏪 ${cart.businessName}</div>` : ''}
@@ -115,17 +141,24 @@ function initCheckout() {
       <div class="delivery-info">
         📍 Dirección se confirma al pagar
       </div>
-    `;
-
-    // Update pay button text
-    if (payBtn) {
-      payBtn.innerHTML = `
+      <button class="pay-btn pay-btn--sidebar" disabled style="opacity: 0.5; cursor: not-allowed;">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
         </svg>
         Pagar ${formatPrice(total)}
-      `;
-    }
+      </button>
+    `;
+
+    // Sync all pay buttons
+    updateAllPayButtons({
+      disabled: false,
+      html: `
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        Pagar ${formatPrice(total)}
+      `
+    });
   }
 
   // Escuchar cambios en el carrito para re-renderizar el checkout si es necesario
@@ -182,40 +215,47 @@ function initCheckout() {
     });
   }
 
-  // ── Pay Button ──
-  if (payBtn) {
-    payBtn.addEventListener('click', async () => {
-      const buyerNameEl = document.getElementById('buyerName');
-      const buyerPhoneEl = document.getElementById('buyerPhone');
-      const buyerName = buyerNameEl ? buyerNameEl.value.trim() : '';
-      const buyerPhone = buyerPhoneEl ? buyerPhoneEl.value.trim() : '';
+  // ── Pay Button (Event Delegation) ──
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.pay-btn');
+    if (!btn) return;
 
-      if (!buyerName || !buyerPhone) {
-        alert('Por favor completa tu nombre y celular');
+    e.preventDefault();
+    if (btn.disabled) return;
+
+    const buyerNameEl = document.getElementById('buyerName');
+    const buyerPhoneEl = document.getElementById('buyerPhone');
+    const buyerName = buyerNameEl ? buyerNameEl.value.trim() : '';
+    const buyerPhone = buyerPhoneEl ? buyerPhoneEl.value.trim() : '';
+
+    if (!buyerName || !buyerPhone) {
+      alert('Por favor completa tu nombre y celular');
+      return;
+    }
+
+    if (selectedMethod === 'card') {
+      const cardNum = cardNumber ? cardNumber.value.replace(/\s/g, '') : '';
+      const expiry = cardExpiry ? cardExpiry.value : '';
+      const cardCvvEl = document.getElementById('cardCvv');
+      const cvv = cardCvvEl ? cardCvvEl.value : '';
+
+      if (cardNum.length < 13 || !expiry || !cvv) {
+        alert('Por favor completa los datos de la tarjeta');
         return;
       }
+    }
 
-      if (selectedMethod === 'card') {
-        const cardNum = cardNumber ? cardNumber.value.replace(/\s/g, '') : '';
-        const expiry = cardExpiry ? cardExpiry.value : '';
-        const cardCvvEl = document.getElementById('cardCvv');
-        const cvv = cardCvvEl ? cardCvvEl.value : '';
-
-        if (cardNum.length < 13 || !expiry || !cvv) {
-          alert('Por favor completa los datos de la tarjeta');
-          return;
-        }
-      }
-
-      // Estética Premium de Procesamiento
-      payBtn.disabled = true;
-      payBtn.style.transform = 'scale(0.96)';
-      payBtn.innerHTML = `
+    // Estética Premium de Procesamiento en ambos botones
+    updateAllPayButtons({
+      disabled: true,
+      transform: 'scale(0.96)',
+      html: `
         <svg class="checkout-spin" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
         </svg>
         Confirmando pedido...
-      `;
+      `
+    });
 
     // Inyectar estilos de spinner si no están
     if (!document.getElementById('checkoutSpinStyle')) {
@@ -244,8 +284,10 @@ function initCheckout() {
       const result = await response.json();
       orderId = result.order_id;
       
-      payBtn.style.background = '#00C853';
-      payBtn.innerHTML = `¡Pedido Confirmado!`;
+      updateAllPayButtons({
+        background: '#00C853',
+        html: `¡Pedido Confirmado!`
+      });
 
       // Guardar último pedido para tracking
       try {
@@ -302,13 +344,14 @@ function initCheckout() {
     } catch (error) {
       console.error("Error completo:", error);
       alert(`❌ Error: ${error.message}. Verifica que el backend esté corriendo en el puerto 8000.`);
-      payBtn.disabled = false;
-      payBtn.innerHTML = "Reintentar Pago";
+      updateAllPayButtons({
+        disabled: false,
+        html: "Reintentar Pago"
+      });
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
-}
 
   // ── Wompi Integration Ready ──
   // To integrate Wompi:
