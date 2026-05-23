@@ -4,7 +4,7 @@
    Reads cart from CartManager (localStorage)
    ========================================================== */
 
-document.addEventListener('DOMContentLoaded', () => {
+function initCheckout() {
 
   const paymentMethods = document.querySelectorAll('.payment-method');
   const cardFields = document.getElementById('cardFields');
@@ -366,4 +366,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initCheckout);
+} else {
+  initCheckout();
+}

@@ -201,11 +201,11 @@
   <script src="js/config.js?v=55"></script>
   <script src="js/main.js?v=55"></script>
   <script src="js/cart.js?v=55"></script>
-  <script src="js/checkout.js?v=55"></script>
+  <script src="js/checkout.js?v=56"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=14')
+        navigator.serviceWorker.register('/sw.js?v=15')
           .then(reg => console.log('[SW] Registered:', reg.scope))
           .catch(err => console.warn('[SW] Registration failed:', err));
       });
