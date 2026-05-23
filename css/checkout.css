@@ -1,3 +1,13 @@
+:root {
+  --color-primary: #00C853;
+  --color-primary-hover: #00B848;
+  --color-primary-dark: #00962E;
+  --color-border: #E5E7EB;
+  --color-text: #1F2937;
+  --color-text-light: #4B5563;
+  --space-lg: 2rem;
+}
+
 .checkout-page {
   padding-top: 100px;
   padding-bottom: 4rem;
