@@ -4,7 +4,7 @@
    Automatic cache invalidation on version change
    ========================================================== */
 
-const CACHE_NAME = 'barrioYa-v18';
+const CACHE_NAME = 'barrioYa-v19';
 
 // ── Install: Skip waiting immediately to activate new SW ──
 self.addEventListener('install', (event) => {
