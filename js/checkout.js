@@ -32,13 +32,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (orderSidebar) orderSidebar.style.display = '';
     if (checkoutHeader) checkoutHeader.style.display = '';
     if (checkoutSuccess) checkoutSuccess.classList.remove('show');
-    payBtn.disabled = false;
-    payBtn.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-      </svg>
-      Pagar
-    `;
+    if (payBtn) {
+      payBtn.disabled = false;
+      payBtn.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        Pagar
+      `;
+    }
   }
 
   function renderOrderFromCart() {
@@ -92,12 +94,14 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
 
     // Update pay button text
-    payBtn.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-      </svg>
-      Pagar ${formatPrice(total)}
-    `;
+    if (payBtn) {
+      payBtn.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        Pagar ${formatPrice(total)}
+      `;
+    }
   }
 
   // Escuchar cambios en el carrito para re-renderizar el checkout si es necesario
@@ -113,20 +117,24 @@ document.addEventListener('DOMContentLoaded', () => {
   renderOrderFromCart();
 
   // ── Payment Method Selection ──
-  paymentMethods.forEach(method => {
-    method.addEventListener('click', () => {
-      paymentMethods.forEach(m => m.classList.remove('selected'));
-      method.classList.add('selected');
-      selectedMethod = method.dataset.method;
+  if (paymentMethods && paymentMethods.length > 0) {
+    paymentMethods.forEach(method => {
+      method.addEventListener('click', () => {
+        paymentMethods.forEach(m => m.classList.remove('selected'));
+        method.classList.add('selected');
+        selectedMethod = method.dataset.method;
 
-      // Show/hide card fields
-      if (selectedMethod === 'card') {
-        cardFields.classList.add('show');
-      } else {
-        cardFields.classList.remove('show');
-      }
+        // Show/hide card fields
+        if (cardFields) {
+          if (selectedMethod === 'card') {
+            cardFields.classList.add('show');
+          } else {
+            cardFields.classList.remove('show');
+          }
+        }
+      });
     });
-  });
+  }
 
   // ── Card Number Formatting ──
   const cardNumber = document.getElementById('cardNumber');
@@ -151,35 +159,39 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ── Pay Button ──
-  payBtn.addEventListener('click', async () => {
-    const buyerName = document.getElementById('buyerName').value.trim();
-    const buyerPhone = document.getElementById('buyerPhone').value.trim();
+  if (payBtn) {
+    payBtn.addEventListener('click', async () => {
+      const buyerNameEl = document.getElementById('buyerName');
+      const buyerPhoneEl = document.getElementById('buyerPhone');
+      const buyerName = buyerNameEl ? buyerNameEl.value.trim() : '';
+      const buyerPhone = buyerPhoneEl ? buyerPhoneEl.value.trim() : '';
 
-    if (!buyerName || !buyerPhone) {
-      alert('Por favor completa tu nombre y celular');
-      return;
-    }
-
-    if (selectedMethod === 'card') {
-      const cardNum = cardNumber.value.replace(/\s/g, '');
-      const expiry = cardExpiry.value;
-      const cvv = document.getElementById('cardCvv').value;
-
-      if (cardNum.length < 13 || !expiry || !cvv) {
-        alert('Por favor completa los datos de la tarjeta');
+      if (!buyerName || !buyerPhone) {
+        alert('Por favor completa tu nombre y celular');
         return;
       }
-    }
 
-    // Estética Premium de Procesamiento
-    payBtn.disabled = true;
-    payBtn.style.transform = 'scale(0.96)';
-    payBtn.innerHTML = `
-      <svg class="checkout-spin" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
-      </svg>
-      Confirmando pedido...
-    `;
+      if (selectedMethod === 'card') {
+        const cardNum = cardNumber ? cardNumber.value.replace(/\s/g, '') : '';
+        const expiry = cardExpiry ? cardExpiry.value : '';
+        const cardCvvEl = document.getElementById('cardCvv');
+        const cvv = cardCvvEl ? cardCvvEl.value : '';
+
+        if (cardNum.length < 13 || !expiry || !cvv) {
+          alert('Por favor completa los datos de la tarjeta');
+          return;
+        }
+      }
+
+      // Estética Premium de Procesamiento
+      payBtn.disabled = true;
+      payBtn.style.transform = 'scale(0.96)';
+      payBtn.innerHTML = `
+        <svg class="checkout-spin" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+        </svg>
+        Confirmando pedido...
+      `;
 
     // Inyectar estilos de spinner si no están
     if (!document.getElementById('checkoutSpinStyle')) {
