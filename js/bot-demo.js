@@ -305,22 +305,80 @@ document.addEventListener('DOMContentLoaded', () => {
     const items = selectedBusiness.items;
     let matched = false;
 
-    // Try to match items mentioned
-    items.forEach(item => {
-      const nameWords = item.name.toLowerCase().split(' ');
-      const itemMentioned = nameWords.some(w => w.length > 3 && text.includes(w));
+    // ── Spanish number words → digits ──
+    const SPANISH_NUMS = {
+      'un': 1, 'una': 1, 'uno': 1,
+      'dos': 2,
+      'tres': 3,
+      'cuatro': 4,
+      'cinco': 5,
+      'seis': 6,
+      'siete': 7,
+      'ocho': 8,
+      'nueve': 9,
+      'diez': 10
+    };
 
-      if (itemMentioned || text.includes(item.name.toLowerCase())) {
-        // Try to extract quantity (FIX: usar new RegExp() porque /.../ no interpola template literals)
-        const namePattern = nameWords.filter(w => w.length > 2).join('|') || '\\w+';
-        const dynamicRegex = new RegExp(`(\\d+)\\s*(?:de\\s+)?(?:\\w+\\s+)*(?:${namePattern})`, 'i');
-        const qtyMatch = text.match(dynamicRegex) || text.match(/(\d+)/);
-        const qty = qtyMatch ? parseInt(qtyMatch[1], 10) : 1;
+    function extractQty(segment) {
+      // 1) Try a digit
+      const digitMatch = segment.match(/(\d+)/);
+      if (digitMatch) return parseInt(digitMatch[1], 10);
+      // 2) Try a Spanish number word
+      for (const [word, num] of Object.entries(SPANISH_NUMS)) {
+        const re = new RegExp(`\\b${word}\\b`, 'i');
+        if (re.test(segment)) return num;
+      }
+      // 3) Default
+      return 1;
+    }
 
-        cart.push({ ...item, qty: Math.min(qty, 10) });
+    // ── Split the user's text into segments by comma or " y " ──
+    // e.g. "3 pan de bono, dos empanadas de carne y un jugo de lulo"
+    //  → ["3 pan de bono", "dos empanadas de carne", "un jugo de lulo"]
+    const segments = text
+      .split(/,|\by\b/)
+      .map(s => s.trim().toLowerCase())
+      .filter(s => s.length > 0);
+
+    // ── For each segment, find the best matching menu item ──
+    segments.forEach(segment => {
+      let bestItem = null;
+      let bestScore = 0;
+
+      items.forEach(item => {
+        const nameWords = item.name.toLowerCase().split(' ');
+        // Count how many significant words from the item name appear in this segment
+        let score = 0;
+        nameWords.forEach(w => {
+          if (w.length > 2 && segment.includes(w)) score++;
+        });
+        // Also check full name match
+        if (segment.includes(item.name.toLowerCase())) score += 10;
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestItem = item;
+        }
+      });
+
+      if (bestItem && bestScore > 0) {
+        const qty = extractQty(segment);
+        cart.push({ ...bestItem, qty: Math.min(qty, 10) });
         matched = true;
       }
     });
+
+    // If segment-based parsing found nothing, try a broad match as fallback
+    if (!matched) {
+      items.forEach(item => {
+        const nameWords = item.name.toLowerCase().split(' ');
+        const itemMentioned = nameWords.some(w => w.length > 3 && text.includes(w));
+        if (itemMentioned || text.includes(item.name.toLowerCase())) {
+          cart.push({ ...item, qty: 1 });
+          matched = true;
+        }
+      });
+    }
 
     if (!matched && cart.length === 0) {
       // Fallback: add first item with qty 1
@@ -335,8 +393,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (matched || cart.length > 0) {
       if (matched) {
-        const lastAdded = cart[cart.length - 1];
-        await botReply(`✅ Agregado: <strong>${lastAdded.qty}x ${lastAdded.name}</strong> (${formatPrice(lastAdded.price * lastAdded.qty)})`, 800, true);
+        // Show confirmation for each newly added item
+        for (const added of cart.slice(-segments.length || -1)) {
+          await botReply(`✅ Agregado: <strong>${added.qty}x ${added.name}</strong> (${formatPrice(added.price * added.qty)})`, 800, true);
+        }
       }
 
       state = 'ADD_MORE';

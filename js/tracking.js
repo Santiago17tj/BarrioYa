@@ -119,24 +119,51 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // ── Generate interpolated route between two points ──
-  // Adds slight random jitter so the path looks like it follows
-  // streets rather than a perfectly straight line.
-  function generateRoute(start, end, numPoints = 40) {
+  // ── Generate route between two points using OSRM (free, no API key) ──
+  // Falls back to smooth Bézier interpolation if OSRM is unavailable.
+  async function generateRoute(start, end, numPoints = 40) {
+    try {
+      // OSRM expects lng,lat order
+      const url = `https://router.project-osrm.org/route/v1/driving/${start.lng},${start.lat};${end.lng},${end.lat}?overview=full&geometries=geojson`;
+      const response = await fetch(url);
+      const data = await response.json();
+
+      if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
+        const coords = data.routes[0].geometry.coordinates; // [lng, lat] pairs
+        // Convert to {lat, lng} and subsample if too many points
+        const raw = coords.map(c => ({ lat: c[1], lng: c[0] }));
+        if (raw.length <= numPoints * 2) return raw;
+        // Subsample evenly
+        const step = (raw.length - 1) / (numPoints - 1);
+        const sampled = [];
+        for (let i = 0; i < numPoints; i++) {
+          sampled.push(raw[Math.round(i * step)]);
+        }
+        return sampled;
+      }
+    } catch (err) {
+      console.warn('[tracking] OSRM failed, using Bézier fallback:', err);
+    }
+
+    // ── Smooth Bézier fallback (no random jitter) ──
+    // Creates a gentle curved path using two control points offset
+    // perpendicular to the direct line, simulating natural street turns.
     const points = [];
+    const dx = end.lng - start.lng;
+    const dy = end.lat - start.lat;
+    // Perpendicular offset for the control points (gentle curve)
+    const perpX = -dy * 0.25;
+    const perpY =  dx * 0.25;
+    // Two control points for a cubic Bézier
+    const cp1 = { lat: start.lat + dy * 0.33 + perpY, lng: start.lng + dx * 0.33 + perpX };
+    const cp2 = { lat: start.lat + dy * 0.66 - perpY * 0.5, lng: start.lng + dx * 0.66 - perpX * 0.5 };
+
     for (let i = 0; i <= numPoints; i++) {
       const t = i / numPoints;
-      // Base interpolation
-      let lat = start.lat + (end.lat - start.lat) * t;
-      let lng = start.lng + (end.lng - start.lng) * t;
-
-      // Add street-like jitter (skip first and last points to
-      // keep origin/destination exact)
-      if (i > 0 && i < numPoints) {
-        lat += (Math.random() - 0.5) * 0.0006; // ±0.0003
-        lng += (Math.random() - 0.5) * 0.0006;
-      }
-
+      const u = 1 - t;
+      // Cubic Bézier: B(t) = (1-t)³·P0 + 3(1-t)²·t·P1 + 3(1-t)·t²·P2 + t³·P3
+      const lat = u*u*u*start.lat + 3*u*u*t*cp1.lat + 3*u*t*t*cp2.lat + t*t*t*end.lat;
+      const lng = u*u*u*start.lng + 3*u*u*t*cp1.lng + 3*u*t*t*cp2.lng + t*t*t*end.lng;
       points.push({ lat, lng });
     }
     return points;
@@ -249,7 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
     console.log('[tracking] Destination:', destination);
 
     // ── 3. Generate route waypoints ──
-    const ROUTE_POINTS = generateRoute(origin, destination, 40);
+    const ROUTE_POINTS = await generateRoute(origin, destination, 40);
 
     // ── 4. Initialize Leaflet Map (centered on Bucaramanga) ──
     const midLat = (origin.lat + destination.lat) / 2;
