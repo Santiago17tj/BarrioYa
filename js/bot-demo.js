@@ -120,7 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function addMessage(text, type = 'bot', html = false) {
     const msg = document.createElement('div');
-    msg.className = `msg ${type}`;
+    msg.className = `bot-msg ${type}`;
     msg.innerHTML = `${html ? text : escapeHtml(text)}<div class="time">${getTime()}</div>`;
     messagesContainer.appendChild(msg);
     smoothScrollToBottom();
@@ -141,9 +141,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Create visible bubble in chat
     if (!typingBubble) {
       typingBubble = document.createElement('div');
-      typingBubble.className = 'msg bot typing-bubble';
+      typingBubble.className = 'bot-msg bot bot-typing-bubble';
       typingBubble.innerHTML = `
-        <div class="typing-dots">
+        <div class="bot-typing-dots">
           <span></span><span></span><span></span>
         </div>`;
     }
@@ -163,11 +163,11 @@ document.addEventListener('DOMContentLoaded', () => {
   function showQuickReplies(options) {
     quickRepliesContainer.innerHTML = '';
     const wrapper = document.createElement('div');
-    wrapper.className = 'quick-replies';
+    wrapper.className = 'bot-quick-replies';
 
     options.forEach(opt => {
       const btn = document.createElement('button');
-      btn.className = 'quick-reply-btn';
+      btn.className = 'bot-quick-reply-btn';
       btn.textContent = opt.label;
       btn.addEventListener('click', () => {
         quickRepliesContainer.innerHTML = '';

@@ -33,15 +33,22 @@
 }
 
 .bot-sidebar .bot-avatar-large {
-  background: linear-gradient(135deg, #00C853, #FFB400) !important;
+  background: transparent !important;
   border: 3px solid #fff !important;
   box-shadow: 0 8px 20px rgba(0,200,83,0.25);
   width: 92px !important;
   height: 92px !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
 }
 .bot-sidebar .bot-avatar-large img {
-  filter: brightness(0) invert(1) !important;
-  width: 50% !important;
+  filter: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
 }
 .bot-sidebar .sidebar-info h4 {
   color: #1F2937 !important;
@@ -81,10 +88,17 @@
   color: #fff;
 }
 .bot-chat-topbar .avatar {
-  background: #00C853 !important;
-  box-shadow: 0 0 0 2px #fff inset;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: hidden;
+  border-radius: 50%;
 }
-.bot-chat-topbar .avatar img { filter: brightness(0) invert(1) !important; }
+.bot-chat-topbar .avatar img {
+  filter: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
 .bot-chat-topbar .contact-info h4 {
   color: #fff !important;
   font-family: 'Outfit', sans-serif;
@@ -113,7 +127,7 @@
   color: #1F2937 !important;
   align-self: flex-end;
 }
-.bot-msg .msg-time, .bot-msg .timestamp {
+.bot-msg .time, .bot-msg .msg-time, .bot-msg .timestamp {
   color: #6B7280 !important;
 }
 

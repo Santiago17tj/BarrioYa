@@ -54,16 +54,17 @@
   margin: 0 auto 1rem;
   overflow: hidden;
   border: 3px solid var(--color-primary-orange, #FF5A3C);
-  background: linear-gradient(135deg, var(--color-primary-orange, #FF5A3C), #E04E32);
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .bot-sidebar .bot-avatar-large img {
-  width: 60%;
-  height: auto;
-  filter: brightness(10);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: none;
 }
 
 .bot-sidebar .sidebar-info h4 {
@@ -128,17 +129,17 @@
   border-radius: 50%;
   overflow: hidden;
   flex-shrink: 0;
-  background: linear-gradient(135deg, var(--color-primary-orange, #FF5A3C), #E04E32);
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
 }
 
 .bot-chat-topbar .avatar img {
   width: 100%;
-  height: auto;
-  filter: brightness(10);
+  height: 100%;
+  object-fit: cover;
+  filter: none;
 }
 
 .bot-chat-topbar .contact-info h4 {
