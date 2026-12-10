@@ -235,6 +235,12 @@ document.addEventListener('DOMContentLoaded', () => {
           true
         );
       } else if (Array.isArray(data.nearby_businesses) && data.nearby_businesses.length) {
+        if (typeof window.barrioyaTrack === 'function') {
+          window.barrioyaTrack('bot_nearby_search', {
+            location: data.user_location ? data.user_location.label : '',
+            results: data.nearby_businesses.length,
+          });
+        }
         const locTitle = data.user_location ? escapeHtml(data.user_location.label) : 'tu ubicación';
         const in2km = data.nearby_businesses.filter(b => b.within_radius).length;
         const headerHtml =
@@ -250,6 +256,14 @@ document.addEventListener('DOMContentLoaded', () => {
       if (data.confirmed_order) {
         const co = data.confirmed_order;
         lastConfirmedOrderId = co.order_id;
+        if (typeof window.barrioyaTrack === 'function') {
+          window.barrioyaTrack('bot_order_confirmed', {
+            transaction_id: co.order_id,
+            value: co.total || 0,
+            currency: 'COP',
+            business: co.business || '',
+          });
+        }
         try {
           localStorage.setItem('barrioya_last_order', JSON.stringify({
             id: co.order_id,

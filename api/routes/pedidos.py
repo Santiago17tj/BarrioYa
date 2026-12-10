@@ -3,15 +3,18 @@ BarrioYa — Ruta: Recepción de Pedidos
 POST /api/pedidos — Recibe y valida el JSON generado por CartManager.
 """
 
+import hashlib
 import logging
 import re
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from auth.dependencies import AuthUser, require_roles
 from models.pedidos import OrderCreate, OrderResponse, OrderStatusUpdate
 from config.db import supabase_client, SUPABASE_AVAILABLE
-from config.settings import DELIVERY_FEE
+from config.settings import DELIVERY_FEE, WOMPI_INTEGRITY_SECRET, WOMPI_PUBLIC_KEY
 from data.catalogo_seed import CATALOG
+from services.whatsapp import notify_merchant_new_order
 
 logger = logging.getLogger("barrioya.pedidos")
 
@@ -201,6 +204,11 @@ async def create_pedido(order: OrderCreate):
         len(order.items),
         f"{order.total:,}",
     )
+
+    try:
+        await notify_merchant_new_order(order_data, comercio_id)
+    except Exception as e:
+        logger.warning("Alerta comercio falló de forma no bloqueante: %s", e)
 
     # ── Determinar tiempo estimado ──
     has_products = any(item.type == "product" for item in order.items)
@@ -409,3 +417,34 @@ async def update_pedido_status(
         raise HTTPException(status_code=404, detail=f"Pedido {order_id} no encontrado")
 
     return {"status": "success", "order_id": order_id, "new_status": new_status}
+
+
+class WompiSignatureRequest(BaseModel):
+    reference: str = Field(min_length=4, max_length=80)
+    amount_cop: int = Field(ge=1000, le=50_000_000)
+
+
+@router.post(
+    "/pagos/wompi-signature",
+    summary="Genera firma de integridad SHA-256 para Widget de Wompi (Fase 2)",
+    tags=["Pagos"],
+)
+async def create_wompi_signature(payload: WompiSignatureRequest):
+    """
+    Calcula la firma SHA-256 exigida por Wompi Widget:
+    sha256(reference + amount_in_cents + 'COP' + WOMPI_INTEGRITY_SECRET).
+    """
+    if not WOMPI_PUBLIC_KEY or not WOMPI_INTEGRITY_SECRET:
+        return {"configured": False}
+
+    amount_in_cents = payload.amount_cop * 100
+    raw_sig = f"{payload.reference}{amount_in_cents}COP{WOMPI_INTEGRITY_SECRET}"
+    signature = hashlib.sha256(raw_sig.encode("utf-8")).hexdigest()
+    return {
+        "configured": True,
+        "public_key": WOMPI_PUBLIC_KEY,
+        "reference": payload.reference,
+        "amount_in_cents": amount_in_cents,
+        "currency": "COP",
+        "signature": signature,
+    }

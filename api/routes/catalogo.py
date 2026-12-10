@@ -7,7 +7,15 @@ Reemplaza los datos "mock" estáticos del frontend (menu-page.js).
 import math
 from fastapi import APIRouter, Depends, HTTPException, Query
 from auth.dependencies import AuthUser, require_roles
-from models.catalogo import Business, CatalogItem, CatalogItemCreate, CatalogResponse
+from auth.jwt_utils import hash_password
+from models.catalogo import (
+    Business,
+    BusinessCreate,
+    BusinessUpdate,
+    CatalogItem,
+    CatalogItemCreate,
+    CatalogResponse,
+)
 from config.db import supabase_client
 from data.catalogo_seed import DEFAULT_GEO_BY_ID
 
@@ -110,6 +118,7 @@ async def get_catalogo(
                 lng=b_data.get("lng") if b_data.get("lng") is not None else geo_fb.get("lng"),
                 address=b_data.get("direccion") or geo_fb.get("address"),
                 hours=b_data.get("horario") or geo_fb.get("hours"),
+                phone=b_data.get("telefono"),
                 items=b_items
             )
             businesses.append(biz)
@@ -308,3 +317,234 @@ async def delete_catalog_item(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error eliminando ítem: {str(e)}")
+
+
+@router.post(
+    "/comercios",
+    response_model=Business,
+    status_code=201,
+    summary="Crear un comercio afiliado con ubicación GPS (Admin)",
+    tags=["Admin"],
+)
+async def create_comercio(
+    payload: BusinessCreate,
+    user: AuthUser = Depends(require_roles("admin")),
+):
+    """Registra un comercio en Supabase (o memoria) y opcionalmente crea su cuenta de acceso."""
+    if not supabase_client:
+        from data.catalogo_seed import CATALOG as fallback_catalog
+        if any(b.id == payload.id for b in fallback_catalog):
+            raise HTTPException(status_code=409, detail=f"El comercio '{payload.id}' ya existe")
+        new_biz = Business(
+            id=payload.id,
+            name=payload.name.strip(),
+            emoji=payload.emoji.strip() or "🏪",
+            category=payload.category,
+            zone=payload.zone.strip(),
+            lat=payload.lat,
+            lng=payload.lng,
+            address=payload.address.strip() or payload.zone.strip(),
+            hours=payload.hours.strip() or "7:00 AM - 9:00 PM",
+            phone=payload.phone.strip() if payload.phone else None,
+            items=[],
+        )
+        fallback_catalog.append(new_biz)
+        return new_biz
+
+    try:
+        dup = (
+            supabase_client.table("comercios")
+            .select("id")
+            .eq("id", payload.id)
+            .limit(1)
+            .execute()
+        )
+        if dup.data:
+            raise HTTPException(status_code=409, detail=f"El comercio '{payload.id}' ya existe")
+
+        row = {
+            "id": payload.id,
+            "nombre": payload.name.strip(),
+            "emoji": payload.emoji.strip() or "🏪",
+            "categoria": payload.category,
+            "zona": payload.zone.strip(),
+            "lat": payload.lat,
+            "lng": payload.lng,
+            "direccion": payload.address.strip() or payload.zone.strip(),
+            "horario": payload.hours.strip() or "7:00 AM - 9:00 PM",
+            "telefono": payload.phone.strip() if payload.phone else None,
+            "estado_actividad": True,
+        }
+        supabase_client.table("comercios").insert(row).execute()
+
+        if payload.owner_email and payload.owner_password:
+            email_norm = payload.owner_email.lower().strip()
+            existing_user = (
+                supabase_client.table("usuarios_admin")
+                .select("id")
+                .eq("email", email_norm)
+                .limit(1)
+                .execute()
+            )
+            user_data = {
+                "email": email_norm,
+                "password_hash": hash_password(payload.owner_password),
+                "nombre": (payload.owner_name or payload.name).strip(),
+                "rol": "comercio",
+                "id_comercio": payload.id,
+                "activo": True,
+            }
+            if existing_user.data:
+                supabase_client.table("usuarios_admin").update(user_data).eq("id", existing_user.data[0]["id"]).execute()
+            else:
+                supabase_client.table("usuarios_admin").insert(user_data).execute()
+
+        return Business(
+            id=row["id"],
+            name=row["nombre"],
+            emoji=row["emoji"],
+            category=row["categoria"],
+            zone=row["zona"],
+            lat=row["lat"],
+            lng=row["lng"],
+            address=row["direccion"],
+            hours=row["horario"],
+            phone=row["telefono"],
+            items=[],
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error creando comercio: {str(e)}")
+
+
+@router.patch(
+    "/comercios/{comercio_id}",
+    response_model=Business,
+    summary="Actualizar datos o ubicación de un comercio (Admin/Comercio dueño)",
+    tags=["Admin"],
+)
+async def update_comercio(
+    comercio_id: str,
+    payload: BusinessUpdate,
+    user: AuthUser = Depends(require_roles("admin", "comercio")),
+):
+    if user.rol == "comercio" and user.id_comercio != comercio_id:
+        raise HTTPException(status_code=403, detail="No autorizado para modificar otro comercio")
+
+    if not supabase_client:
+        from data.catalogo_seed import CATALOG as fallback_catalog
+        biz = next((b for b in fallback_catalog if b.id == comercio_id), None)
+        if not biz:
+            raise HTTPException(status_code=404, detail=f"Comercio '{comercio_id}' no encontrado")
+        if payload.name is not None:
+            biz.name = payload.name.strip()
+        if payload.emoji is not None:
+            biz.emoji = payload.emoji.strip() or "🏪"
+        if payload.category is not None:
+            biz.category = payload.category
+        if payload.zone is not None:
+            biz.zone = payload.zone.strip()
+        if payload.lat is not None:
+            biz.lat = payload.lat
+        if payload.lng is not None:
+            biz.lng = payload.lng
+        if payload.address is not None:
+            biz.address = payload.address.strip()
+        if payload.hours is not None:
+            biz.hours = payload.hours.strip()
+        if payload.phone is not None:
+            biz.phone = payload.phone.strip() or None
+        return biz
+
+    try:
+        existing = (
+            supabase_client.table("comercios")
+            .select("*")
+            .eq("id", comercio_id)
+            .limit(1)
+            .execute()
+        )
+        if not existing.data:
+            raise HTTPException(status_code=404, detail=f"Comercio '{comercio_id}' no encontrado")
+
+        updates = {}
+        if payload.name is not None:
+            updates["nombre"] = payload.name.strip()
+        if payload.emoji is not None:
+            updates["emoji"] = payload.emoji.strip() or "🏪"
+        if payload.category is not None:
+            updates["categoria"] = payload.category
+        if payload.zone is not None:
+            updates["zona"] = payload.zone.strip()
+        if payload.lat is not None:
+            updates["lat"] = payload.lat
+        if payload.lng is not None:
+            updates["lng"] = payload.lng
+        if payload.address is not None:
+            updates["direccion"] = payload.address.strip()
+        if payload.hours is not None:
+            updates["horario"] = payload.hours.strip()
+        if payload.phone is not None:
+            updates["telefono"] = payload.phone.strip() or None
+
+        row = existing.data[0]
+        if updates:
+            res = supabase_client.table("comercios").update(updates).eq("id", comercio_id).execute()
+            if res.data:
+                row = res.data[0]
+            else:
+                row = {**row, **updates}
+
+        return Business(
+            id=row["id"],
+            name=row["nombre"],
+            emoji=row.get("emoji") or "🏪",
+            category=row["categoria"],
+            zone=row.get("zona") or "Bucaramanga",
+            lat=row.get("lat"),
+            lng=row.get("lng"),
+            address=row.get("direccion"),
+            hours=row.get("horario"),
+            phone=row.get("telefono"),
+            items=[],
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error actualizando comercio: {str(e)}")
+
+
+@router.delete(
+    "/comercios/{comercio_id}",
+    summary="Eliminar un comercio afiliado (Admin)",
+    tags=["Admin"],
+)
+async def delete_comercio(
+    comercio_id: str,
+    user: AuthUser = Depends(require_roles("admin")),
+):
+    if not supabase_client:
+        from data.catalogo_seed import CATALOG as fallback_catalog
+        idx = next((i for i, b in enumerate(fallback_catalog) if b.id == comercio_id), None)
+        if idx is None:
+            raise HTTPException(status_code=404, detail=f"Comercio '{comercio_id}' no encontrado")
+        fallback_catalog.pop(idx)
+        return {"ok": True, "deleted": comercio_id}
+
+    try:
+        existing = (
+            supabase_client.table("comercios")
+            .select("id")
+            .eq("id", comercio_id)
+            .limit(1)
+            .execute()
+        )
+        if not existing.data:
+            raise HTTPException(status_code=404, detail=f"Comercio '{comercio_id}' no encontrado")
+        supabase_client.table("comercios").delete().eq("id", comercio_id).execute()
+        return {"ok": True, "deleted": comercio_id}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error eliminando comercio: {str(e)}")

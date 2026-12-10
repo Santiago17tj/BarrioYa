@@ -414,6 +414,36 @@ const initApp = () => {
     }
   });
 
+  // ══════════════════════════════════════════════════════════
+  // LAZY VIDEO LOADER (Ahorro de datos 4G en móvil)
+  // Carga y reproduce videos solo cuando entran cerca del viewport
+  // ══════════════════════════════════════════════════════════
+  const lazyVideos = document.querySelectorAll('video.lazy-video');
+  if (lazyVideos.length > 0 && 'IntersectionObserver' in window) {
+    const videoObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const video = entry.target;
+        if (entry.isIntersecting) {
+          const sources = video.querySelectorAll('source[data-src]');
+          let changed = false;
+          sources.forEach((srcEl) => {
+            if (!srcEl.getAttribute('src')) {
+              srcEl.setAttribute('src', srcEl.dataset.src);
+              changed = true;
+            }
+          });
+          if (changed) video.load();
+          const p = video.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } else if (!video.paused) {
+          video.pause();
+        }
+      });
+    }, { rootMargin: '200px 0px' });
+
+    lazyVideos.forEach((v) => videoObserver.observe(v));
+  }
+
 }; // end initApp
 
 if (document.readyState === 'loading') {

@@ -18,13 +18,21 @@
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
-  <link rel="stylesheet" href="../css/styles.css?v=63">
-  <link rel="stylesheet" href="admin.css?v=63">
-  <link rel="stylesheet" href="../css/landing-revamp.css?v=63">
+  <!-- Leaflet (Selector de ubicación GPS para comercios) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""></script>
+
+  <link rel="stylesheet" href="../css/styles.css?v=67">
+  <link rel="stylesheet" href="admin.css?v=67">
+  <link rel="stylesheet" href="../css/landing-revamp.css?v=67">
 
   <!-- Auth: redirige a login.html si no hay sesión válida -->
-  <script src="../js/config.js?v=63"></script>
-  <script src="../js/auth.js?v=63"></script>
+  <script src="../js/config.js?v=67"></script>
+  <script src="../js/auth.js?v=67"></script>
   <script>
     if (!window.barrioyaAuth.isAuthenticated()) {
       window.location.href = '/admin/login.html';
@@ -50,6 +58,9 @@
       </a>
       <a href="#" class="nav-item" data-section="menu" id="navMenu">
         <span class="nav-icon">📋</span> Mi Menú
+      </a>
+      <a href="#" class="nav-item" data-section="businesses" id="navBusinesses">
+        <span class="nav-icon">🏪</span> Comercios
       </a>
       <a href="#" class="nav-item" data-section="drivers" id="navDrivers">
         <span class="nav-icon">🛵</span> Domiciliarios
@@ -312,6 +323,19 @@
       </div>
     </section>
 
+    <!-- ═══════════════════ BUSINESSES SECTION ═══════════════════ -->
+    <section class="content-section" id="sectionBusinesses">
+      <div class="menu-management">
+        <div class="menu-header-row">
+          <h3>🏪 Comercios afiliados (Páginas Amarillas GPS)</h3>
+          <button class="btn-add" id="addBusinessBtn" style="display:none;">+ Nuevo comercio</button>
+        </div>
+        <div class="businesses-grid" id="businessesGrid">
+          <!-- Filled by JS -->
+        </div>
+      </div>
+    </section>
+
     <!-- ═══════════════════ DRIVERS SECTION ═══════════════════ -->
     <section class="content-section" id="sectionDrivers">
       <div class="drivers-grid" id="driversGrid">
@@ -407,9 +431,98 @@
         </form>
       </div>
     </div>
+    <!-- Modal Crear/Editar Comercio con Mapa GPS -->
+    <div class="admin-modal-overlay" id="businessModal" aria-hidden="true">
+      <div class="admin-modal admin-modal--wide" role="dialog" aria-labelledby="businessModalTitle">
+        <div class="admin-modal-header">
+          <h3 id="businessModalTitle">Nuevo comercio afiliado</h3>
+          <button type="button" class="admin-modal-close" id="closeBusinessModal" aria-label="Cerrar">✕</button>
+        </div>
+        <form id="businessForm">
+          <div class="admin-form-row">
+            <div class="admin-form-group">
+              <label for="bizId">ID slug * (ej: panaderia-sol)</label>
+              <input type="text" id="bizId" placeholder="panaderia-sol" required pattern="[a-z0-9_-]{2,40}">
+            </div>
+            <div class="admin-form-group" style="flex: 1.5;">
+              <label for="bizName">Nombre del comercio *</label>
+              <input type="text" id="bizName" placeholder="Ej: Panadería El Sol" required minlength="2" maxlength="100">
+            </div>
+            <div class="admin-form-group" style="max-width: 85px;">
+              <label for="bizEmoji">Emoji</label>
+              <input type="text" id="bizEmoji" value="🏪" maxlength="8">
+            </div>
+          </div>
+          <div class="admin-form-row">
+            <div class="admin-form-group">
+              <label for="bizCategory">Categoría</label>
+              <select id="bizCategory">
+                <option value="domicilios">Domicilios</option>
+                <option value="mascotas">Mascotas</option>
+                <option value="mandados">Mandados</option>
+                <option value="tecnicos">Técnicos & Tutores</option>
+              </select>
+            </div>
+            <div class="admin-form-group">
+              <label for="bizZone">Barrio / Zona *</label>
+              <input type="text" id="bizZone" placeholder="Ej: Cabecera del Llano" required>
+            </div>
+          </div>
+          <div class="admin-form-row">
+            <div class="admin-form-group" style="flex: 2;">
+              <label for="bizAddress">Dirección</label>
+              <div style="display:flex;gap:0.4rem;">
+                <input type="text" id="bizAddress" placeholder="Ej: Cra 35 #46-18, Cabecera">
+                <button type="button" class="btn btn-ghost" id="bizGeocodeBtn" title="Buscar dirección en el mapa" style="white-space:nowrap;">📍 Ubicar</button>
+              </div>
+            </div>
+            <div class="admin-form-group">
+              <label for="bizHours">Horario</label>
+              <input type="text" id="bizHours" value="7:00 AM - 9:00 PM">
+            </div>
+          </div>
+          <div class="admin-form-row">
+            <div class="admin-form-group">
+              <label for="bizPhone">WhatsApp alertas (ej: 573001234567)</label>
+              <input type="text" id="bizPhone" placeholder="573001234567">
+            </div>
+            <div class="admin-form-group">
+              <label for="bizLat">Latitud *</label>
+              <input type="number" step="0.000001" id="bizLat" value="7.118000" required>
+            </div>
+            <div class="admin-form-group">
+              <label for="bizLng">Longitud *</label>
+              <input type="number" step="0.000001" id="bizLng" value="-73.114000" required>
+            </div>
+          </div>
+          <div class="biz-map-picker" id="bizMapPicker"></div>
+          <div id="bizOwnerAccountFields" class="admin-owner-box">
+            <div class="admin-owner-title">🔐 Cuenta de acceso para el dueño (opcional)</div>
+            <div class="admin-form-row">
+              <div class="admin-form-group">
+                <label for="bizOwnerEmail">Correo acceso</label>
+                <input type="email" id="bizOwnerEmail" placeholder="dueno@negocio.co">
+              </div>
+              <div class="admin-form-group">
+                <label for="bizOwnerPassword">Contraseña</label>
+                <input type="password" id="bizOwnerPassword" placeholder="Mínimo 6 caracteres" minlength="6">
+              </div>
+              <div class="admin-form-group">
+                <label for="bizOwnerName">Nombre</label>
+                <input type="text" id="bizOwnerName" placeholder="Nombre del dueño">
+              </div>
+            </div>
+          </div>
+          <div class="admin-modal-actions">
+            <button type="button" class="btn btn-ghost" id="cancelBusinessModal">Cancelar</button>
+            <button type="submit" class="btn-add" id="saveBusinessBtn">Guardar comercio</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </main>
 
-  <script src="admin.js?v=63"></script>
-  <script src="../js/custom-cursor.js?v=63"></script>
+  <script src="admin.js?v=67"></script>
+  <script src="../js/custom-cursor.js?v=67"></script>
 </body>
 </html>

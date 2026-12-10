@@ -265,6 +265,14 @@ function initCheckout() {
       
       const result = await response.json();
       orderId = result.order_id;
+      if (typeof window.barrioyaTrack === 'function') {
+        window.barrioyaTrack('purchase', {
+          transaction_id: orderId,
+          value: orderData.total || 0,
+          currency: 'COP',
+          payment_type: selectedMethod,
+        });
+      }
       
       updateAllPayButtons({
         background: '#00C853',

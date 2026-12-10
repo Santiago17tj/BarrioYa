@@ -147,6 +147,29 @@ document.addEventListener('DOMContentLoaded', () => {
   let allOrders = [];
   let activeTableFilter = 'all';
   let catalogBusinesses = [];
+  let knownOrderIds = new Set();
+  let initialOrdersLoaded = false;
+
+  function playNewOrderChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      [587.33, 880].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, now + idx * 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.12 + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.12);
+        osc.stop(now + idx * 0.12 + 0.26);
+      });
+    } catch (_) { /* ignore audio policy block */ }
+  }
 
   async function fetchAnalytics() {
     if (!isAdmin) {
@@ -536,6 +559,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
       let businesses = data.businesses || [];
       catalogBusinesses = businesses;
+      renderBusinessesGrid();
       if (!isAdmin && user.id_comercio) {
         businesses = businesses.filter(b => b.id === user.id_comercio);
       }
@@ -561,6 +585,45 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {
       grid.innerHTML = '<div class="empty-state-mini">⚠️ No se pudo cargar el menú.</div>';
     }
+  }
+
+  function renderBusinessesGrid() {
+    const grid = document.getElementById('businessesGrid');
+    const addBtn = document.getElementById('addBusinessBtn');
+    if (addBtn) addBtn.style.display = isAdmin ? '' : 'none';
+    if (!grid) return;
+
+    let list = catalogBusinesses || [];
+    if (!isAdmin && user.id_comercio) {
+      list = list.filter(b => b.id === user.id_comercio);
+    }
+    if (list.length === 0) {
+      grid.innerHTML = '<div class="empty-state-mini">No hay comercios registrados.</div>';
+      return;
+    }
+
+    grid.innerHTML = list.map(b => {
+      const hasGps = b.lat != null && b.lng != null;
+      const gpsLabel = hasGps ? `📍 ${Number(b.lat).toFixed(4)}, ${Number(b.lng).toFixed(4)}` : 'Sin GPS';
+      const itemCount = (b.items || []).length;
+      return `
+        <article class="business-card">
+          <div class="business-card-head">
+            <span class="business-card-emoji">${escapeHtml(b.emoji || '🏪')}</span>
+            <div style="flex:1;min-width:0;">
+              <h4>${escapeHtml(b.name)}</h4>
+              <span class="business-card-cat">${escapeHtml(b.category)} · ${itemCount} ítems</span>
+            </div>
+            <span class="biz-gps-badge">${gpsLabel}</span>
+          </div>
+          <div class="business-card-meta">📌 ${escapeHtml(b.address || b.zone || 'Bucaramanga')}</div>
+          <div class="business-card-meta">🕒 ${escapeHtml(b.hours || '7:00 AM - 9:00 PM')}${b.phone ? ` · 💬 ${escapeHtml(b.phone)}` : ''}</div>
+          <div class="biz-actions-row">
+            <button type="button" class="board-card-action biz-edit-btn" data-biz-id="${escapeHtml(b.id)}">✏️ Editar ubicación / datos</button>
+            ${isAdmin ? `<button type="button" class="menu-card-delete biz-delete-btn" data-biz-id="${escapeHtml(b.id)}" data-biz-name="${escapeHtml(b.name)}" title="Eliminar comercio">🗑️</button>` : ''}
+          </div>
+        </article>`;
+    }).join('');
   }
 
   function renderDriversGrid() {
@@ -643,6 +706,8 @@ document.addEventListener('DOMContentLoaded', () => {
   async function loadDashboard() {
     const [analytics, orders] = await Promise.all([fetchAnalytics(), fetchOrders()]);
     allOrders = orders || [];
+    knownOrderIds = new Set(allOrders.map(o => o.id || o.order_id).filter(Boolean));
+    initialOrdersLoaded = true;
 
     const summary = analytics || summaryFromOrders(allOrders);
 
@@ -694,10 +759,23 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Auto-refresh every 30s (sin animación de count-up para no distraer)
+  // Auto-refresh every 30s (sin animación de count-up para no distraer) + alerta sonora si llega nuevo pedido
   setInterval(async () => {
     const [analytics, orders] = await Promise.all([fetchAnalytics(), fetchOrders()]);
     allOrders = orders || [];
+    if (initialOrdersLoaded) {
+      const newOnes = allOrders.filter(o => {
+        const oid = o.id || o.order_id;
+        return oid && !knownOrderIds.has(oid);
+      });
+      if (newOnes.length > 0) {
+        const latest = newOnes[0];
+        const oid = latest.id || latest.order_id;
+        showToast('🔔 ¡Nuevo pedido!', `${oid} · ${fmtMoney(latest.total || 0)}`);
+        playNewOrderChime();
+      }
+    }
+    knownOrderIds = new Set(allOrders.map(o => o.id || o.order_id).filter(Boolean));
     const summary = analytics || summaryFromOrders(allOrders);
 
     // Update KPIs without count-up
@@ -738,7 +816,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const target = document.getElementById('section' + section.charAt(0).toUpperCase() + section.slice(1));
       if (target) target.classList.add('active');
 
-      const titles = { dashboard: 'Dashboard', orders: 'Pedidos', menu: 'Mi menú', drivers: 'Domiciliarios', analytics: 'Analítica' };
+      const titles = {
+        dashboard: 'Dashboard',
+        orders: 'Pedidos',
+        menu: 'Mi menú',
+        businesses: 'Comercios',
+        drivers: 'Domiciliarios',
+        analytics: 'Analítica',
+      };
       document.getElementById('pageTitle').textContent = titles[section] || section;
     });
   });
@@ -861,6 +946,227 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch (err) {
         showToast('Error', err.message || 'No se pudo eliminar');
         btn.disabled = false;
+      }
+    });
+  }
+
+  // ══════════════════════════════
+  // BUSINESSES CRUD + LEAFLET PICKER
+  // ══════════════════════════════
+  const businessModal = document.getElementById('businessModal');
+  const addBusinessBtn = document.getElementById('addBusinessBtn');
+  const closeBusinessModal = document.getElementById('closeBusinessModal');
+  const cancelBusinessModal = document.getElementById('cancelBusinessModal');
+  const businessForm = document.getElementById('businessForm');
+  const bizModalTitle = document.getElementById('businessModalTitle');
+  const bizIdInput = document.getElementById('bizId');
+  const bizLatInput = document.getElementById('bizLat');
+  const bizLngInput = document.getElementById('bizLng');
+  const bizGeocodeBtn = document.getElementById('bizGeocodeBtn');
+  const bizOwnerFields = document.getElementById('bizOwnerAccountFields');
+  const saveBusinessBtn = document.getElementById('saveBusinessBtn');
+
+  let editingBusinessId = null;
+  let bizMap = null;
+  let bizMarker = null;
+
+  function setMapCoords(lat, lng) {
+    const safeLat = Number(lat) || 7.1180;
+    const safeLng = Number(lng) || -73.1140;
+    if (bizLatInput) bizLatInput.value = safeLat.toFixed(6);
+    if (bizLngInput) bizLngInput.value = safeLng.toFixed(6);
+    if (bizMap && bizMarker) {
+      bizMarker.setLatLng([safeLat, safeLng]);
+      bizMap.setView([safeLat, safeLng], 15);
+    }
+  }
+
+  function ensureBizMap(lat, lng) {
+    if (typeof L === 'undefined') return;
+    const container = document.getElementById('bizMapPicker');
+    if (!container) return;
+    if (!bizMap) {
+      bizMap = L.map('bizMapPicker').setView([lat, lng], 15);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap',
+        maxZoom: 19,
+      }).addTo(bizMap);
+      bizMarker = L.marker([lat, lng], { draggable: true }).addTo(bizMap);
+      bizMarker.on('dragend', () => {
+        const pos = bizMarker.getLatLng();
+        setMapCoords(pos.lat, pos.lng);
+      });
+      bizMap.on('click', (e) => setMapCoords(e.latlng.lat, e.latlng.lng));
+    }
+    setTimeout(() => {
+      bizMap.invalidateSize();
+      setMapCoords(lat, lng);
+    }, 180);
+  }
+
+  function openBusinessModal(biz = null) {
+    if (!businessModal) return;
+    editingBusinessId = biz ? biz.id : null;
+    if (bizModalTitle) bizModalTitle.textContent = biz ? `Editar ${biz.name}` : 'Nuevo comercio afiliado';
+
+    if (biz) {
+      bizIdInput.value = biz.id;
+      bizIdInput.disabled = true;
+      document.getElementById('bizName').value = biz.name || '';
+      document.getElementById('bizEmoji').value = biz.emoji || '🏪';
+      document.getElementById('bizCategory').value = biz.category || 'domicilios';
+      document.getElementById('bizZone').value = biz.zone || '';
+      document.getElementById('bizAddress').value = biz.address || '';
+      document.getElementById('bizHours').value = biz.hours || '7:00 AM - 9:00 PM';
+      document.getElementById('bizPhone').value = biz.phone || '';
+      if (bizOwnerFields) bizOwnerFields.style.display = 'none';
+    } else {
+      businessForm.reset();
+      bizIdInput.disabled = false;
+      document.getElementById('bizEmoji').value = '🏪';
+      document.getElementById('bizHours').value = '7:00 AM - 9:00 PM';
+      if (bizOwnerFields) bizOwnerFields.style.display = isAdmin ? '' : 'none';
+    }
+
+    const lat = biz && biz.lat != null ? biz.lat : 7.1180;
+    const lng = biz && biz.lng != null ? biz.lng : -73.1140;
+    businessModal.classList.add('open');
+    businessModal.setAttribute('aria-hidden', 'false');
+    ensureBizMap(lat, lng);
+  }
+
+  function hideBusinessModal() {
+    if (!businessModal) return;
+    businessModal.classList.remove('open');
+    businessModal.setAttribute('aria-hidden', 'true');
+  }
+
+  if (addBusinessBtn) addBusinessBtn.addEventListener('click', () => openBusinessModal(null));
+  if (closeBusinessModal) closeBusinessModal.addEventListener('click', hideBusinessModal);
+  if (cancelBusinessModal) cancelBusinessModal.addEventListener('click', hideBusinessModal);
+  if (businessModal) {
+    businessModal.addEventListener('click', (e) => {
+      if (e.target === businessModal) hideBusinessModal();
+    });
+  }
+
+  if (bizGeocodeBtn) {
+    bizGeocodeBtn.addEventListener('click', async () => {
+      const addr = (document.getElementById('bizAddress').value || document.getElementById('bizZone').value || '').trim();
+      if (!addr) return;
+      bizGeocodeBtn.disabled = true;
+      bizGeocodeBtn.textContent = 'Buscando...';
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(addr + ', Bucaramanga, Colombia')}&format=json&limit=1`;
+        const r = await fetch(url, { headers: { Accept: 'application/json' } });
+        const data = await r.json();
+        if (data && data.length > 0) {
+          setMapCoords(parseFloat(data[0].lat), parseFloat(data[0].lon));
+          showToast('Ubicación encontrada', addr);
+        } else {
+          showToast('Sin coincidencia exacta', 'Arrastra el pin manualmente en el mapa');
+        }
+      } catch {
+        showToast('Error de red', 'Arrastra el pin manualmente en el mapa');
+      } finally {
+        bizGeocodeBtn.disabled = false;
+        bizGeocodeBtn.textContent = '📍 Ubicar';
+      }
+    });
+  }
+
+  if (businessForm) {
+    businessForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!saveBusinessBtn) return;
+
+      const basePayload = {
+        name: document.getElementById('bizName').value.trim(),
+        emoji: document.getElementById('bizEmoji').value.trim() || '🏪',
+        category: document.getElementById('bizCategory').value,
+        zone: document.getElementById('bizZone').value.trim(),
+        address: document.getElementById('bizAddress').value.trim(),
+        hours: document.getElementById('bizHours').value.trim() || '7:00 AM - 9:00 PM',
+        phone: document.getElementById('bizPhone').value.trim() || null,
+        lat: parseFloat(bizLatInput.value),
+        lng: parseFloat(bizLngInput.value),
+      };
+
+      saveBusinessBtn.disabled = true;
+      const origText = saveBusinessBtn.textContent;
+      saveBusinessBtn.textContent = 'Guardando...';
+
+      try {
+        let resp;
+        if (editingBusinessId) {
+          resp = await window.barrioyaAuth.authFetch(`${API}/api/comercios/${encodeURIComponent(editingBusinessId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(basePayload),
+          });
+        } else {
+          const createPayload = { id: bizIdInput.value.trim().toLowerCase(), ...basePayload };
+          const ownerEmail = document.getElementById('bizOwnerEmail').value.trim();
+          const ownerPass = document.getElementById('bizOwnerPassword').value;
+          const ownerName = document.getElementById('bizOwnerName').value.trim();
+          if (ownerEmail && ownerPass) {
+            createPayload.owner_email = ownerEmail;
+            createPayload.owner_password = ownerPass;
+            if (ownerName) createPayload.owner_name = ownerName;
+          }
+          resp = await window.barrioyaAuth.authFetch(`${API}/api/comercios`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(createPayload),
+          });
+        }
+
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          throw new Error(err.detail || 'No se pudo guardar el comercio');
+        }
+
+        hideBusinessModal();
+        showToast('Comercio guardado', basePayload.name);
+        await renderMenuGrid();
+      } catch (err) {
+        showToast('Error', err.message || 'No se pudo guardar el comercio');
+      } finally {
+        saveBusinessBtn.disabled = false;
+        saveBusinessBtn.textContent = origText;
+      }
+    });
+  }
+
+  const businessesGrid = document.getElementById('businessesGrid');
+  if (businessesGrid) {
+    businessesGrid.addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('.biz-edit-btn');
+      if (editBtn) {
+        const biz = catalogBusinesses.find(b => b.id === editBtn.dataset.bizId);
+        if (biz) openBusinessModal(biz);
+        return;
+      }
+      const delBtn = e.target.closest('.biz-delete-btn');
+      if (delBtn && !delBtn.disabled) {
+        const id = delBtn.dataset.bizId;
+        const name = delBtn.dataset.bizName || id;
+        if (!confirm(`¿Eliminar el comercio "${name}" y sus datos asociados?`)) return;
+        delBtn.disabled = true;
+        try {
+          const res = await window.barrioyaAuth.authFetch(`${API}/api/comercios/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || 'No se pudo eliminar');
+          }
+          showToast('Comercio eliminado', name);
+          await renderMenuGrid();
+        } catch (err) {
+          showToast('Error', err.message || 'No se pudo eliminar');
+          delBtn.disabled = false;
+        }
       }
     });
   }

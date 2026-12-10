@@ -33,6 +33,7 @@ import httpx
 
 from config.db import SUPABASE_AVAILABLE, supabase_client
 from config.settings import (
+    ADMIN_ALERT_PHONE,
     DELIVERY_FEE,
     GEMINI_API_KEY,
     GEMINI_MODEL,
@@ -1136,6 +1137,7 @@ async def handle_bot_turn(
             sess["cart"] = []
             sess["pending_order_id"] = None
             sess["state"] = "COMPLETED"
+            await notify_merchant_new_order(created, created.get("id_comercio", ""))
             tracking_url = f"{PUBLIC_SITE_URL}/tracking.html?order={order_id}"
             return _reply(
                 f"🎉 *¡Pedido #{order_id} confirmado!*\n"
@@ -1458,3 +1460,58 @@ async def process_incoming_message(message_data: dict) -> str:
         list_title=turn.get("list_title"),
     )
     return turn["reply"]
+
+
+async def notify_merchant_new_order(order_summary: dict, comercio_id: str) -> bool:
+    """
+    Envía alerta automática por WhatsApp al teléfono del comercio afiliado (o ADMIN_ALERT_PHONE)
+    cuando entra un nuevo pedido desde web o bot. Nunca propaga excepciones.
+    """
+    try:
+        target_phone = ""
+        if supabase_client and SUPABASE_AVAILABLE and comercio_id:
+            try:
+                res = (
+                    supabase_client.table("comercios")
+                    .select("telefono")
+                    .eq("id", comercio_id)
+                    .limit(1)
+                    .execute()
+                )
+                if res.data:
+                    target_phone = (res.data[0].get("telefono") or "").strip()
+            except Exception as e:
+                logger.warning("No se pudo leer telefono de comercio %s: %s", comercio_id, e)
+
+        if not target_phone:
+            target_phone = (ADMIN_ALERT_PHONE or "").strip()
+        if not target_phone:
+            logger.info("🔔 [Alerta comercio omitida: sin telefono/ADMIN_ALERT_PHONE] Pedido %s", order_summary.get("order_id"))
+            return False
+
+        order_id = order_summary.get("order_id", "")
+        biz_name = order_summary.get("business") or comercio_id
+        total = int(order_summary.get("total") or 0)
+        items = order_summary.get("items") or []
+        items_lines = "\n".join(
+            f"• {it.get('quantity', 1)}x {it.get('name', '')}" for it in items[:10]
+        )
+        cust = order_summary.get("customer") or {}
+        cust_name = cust.get("name") or "Cliente BarrioYa"
+        cust_phone = cust.get("phone") or "—"
+        cust_addr = order_summary.get("address") or cust.get("address") or "Por confirmar"
+        pay_method = order_summary.get("payment_method") or cust.get("payment_method") or "Contra entrega"
+
+        msg = (
+            f"🔔 *¡Nuevo pedido #{order_id}!*\n"
+            f"🏪 *Comercio:* {biz_name}\n"
+            f"{items_lines}\n\n"
+            f"💰 *Total:* {_fmt_cop(total)} ({pay_method})\n"
+            f"👤 *Cliente:* {cust_name} ({cust_phone})\n"
+            f"📍 *Dirección:* {cust_addr}\n\n"
+            f"Gestiona el estado aquí 👉 {PUBLIC_SITE_URL}/admin/"
+        )
+        return await send_whatsapp_message(target_phone, msg)
+    except Exception as e:
+        logger.warning("Error enviando alerta al comercio: %s", e)
+        return False

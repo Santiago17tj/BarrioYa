@@ -4,7 +4,7 @@ Refleja la estructura del CATALOG definido en menu-page.js del frontend.
 """
 
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class CatalogItem(BaseModel):
@@ -52,7 +52,38 @@ class Business(BaseModel):
     lng: float | None = None
     address: str | None = None
     hours: str | None = None
+    phone: str | None = None
     items: list[CatalogItem]
+
+
+class BusinessCreate(BaseModel):
+    """Payload para afiliar/crear un nuevo comercio con su ubicación y cuenta opcional."""
+    id: str = Field(pattern=r"^[a-z0-9_-]{2,40}$")
+    name: str = Field(min_length=2, max_length=100)
+    emoji: str = Field(default="🏪", max_length=8)
+    category: Literal["domicilios", "mascotas", "mandados", "tecnicos"] = "domicilios"
+    zone: str = Field(min_length=2, max_length=80)
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    address: str = Field(default="", max_length=160)
+    hours: str = Field(default="7:00 AM - 9:00 PM", max_length=80)
+    phone: str | None = Field(default=None, max_length=30)
+    owner_email: EmailStr | None = None
+    owner_password: str | None = Field(default=None, min_length=6, max_length=120)
+    owner_name: str | None = Field(default=None, max_length=80)
+
+
+class BusinessUpdate(BaseModel):
+    """Payload para editar los datos o coordenadas de un comercio."""
+    name: str | None = Field(default=None, min_length=2, max_length=100)
+    emoji: str | None = Field(default=None, max_length=8)
+    category: Literal["domicilios", "mascotas", "mandados", "tecnicos"] | None = None
+    zone: str | None = Field(default=None, min_length=2, max_length=80)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+    address: str | None = Field(default=None, max_length=160)
+    hours: str | None = Field(default=None, max_length=80)
+    phone: str | None = Field(default=None, max_length=30)
 
 
 class CatalogResponse(BaseModel):

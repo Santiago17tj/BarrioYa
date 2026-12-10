@@ -1310,3 +1310,110 @@ body {
   gap: 0.65rem;
   margin-top: 1rem;
 }
+
+/* ══════════════ BUSINESSES GRID & LEAFLET PICKER ══════════════ */
+.businesses-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 1rem;
+}
+
+.business-card {
+  background: var(--bg-surface, #141417);
+  border: 1px solid var(--border, rgba(255,255,255,0.08));
+  border-radius: 16px;
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.business-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.business-card-emoji {
+  font-size: 1.75rem;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--bg-elevated, #1C1C21);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.business-card-head h4 {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-primary, #F8F8F8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.business-card-cat {
+  font-size: 0.75rem;
+  color: var(--text-tertiary, #71717A);
+  text-transform: capitalize;
+}
+
+.biz-gps-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  padding: 0.22rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(0, 200, 83, 0.12);
+  color: var(--primary-strong, #00E676);
+  white-space: nowrap;
+}
+
+.business-card-meta {
+  font-size: 0.78rem;
+  color: var(--text-secondary, #A1A1AA);
+}
+
+.biz-actions-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.35rem;
+}
+
+.biz-actions-row .board-card-action {
+  margin-top: 0;
+  flex: 1;
+}
+
+.admin-modal--wide {
+  max-width: 640px;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.biz-map-picker {
+  width: 100%;
+  height: 210px;
+  border-radius: 10px;
+  border: 1px solid var(--border, rgba(255,255,255,0.1));
+  margin-bottom: 0.9rem;
+  z-index: 1;
+}
+
+.admin-owner-box {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 0.8rem 0.9rem 0.2rem;
+  margin-bottom: 0.5rem;
+}
+
+.admin-owner-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary, #A1A1AA);
+  margin-bottom: 0.65rem;
+}

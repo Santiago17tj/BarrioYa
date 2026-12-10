@@ -665,6 +665,115 @@ def test_supabase_keepalive_endpoint(client, monkeypatch):
     assert body["comercios_count"] == 2
 
 
+def test_comercios_crud_and_merchant_account_creation(client, monkeypatch):
+    fake_db = FakeSupabase({"comercios": [], "usuarios_admin": []})
+    monkeypatch.setattr(catalogo_routes, "supabase_client", fake_db)
+
+    admin_headers = {"Authorization": f"Bearer {_make_token(rol='admin')}"}
+    comercio_headers = {"Authorization": f"Bearer {_make_token(rol='comercio', id_comercio='cafecentral')}"}
+    other_headers = {"Authorization": f"Bearer {_make_token(rol='comercio', id_comercio='otro')}"}
+
+    payload = {
+        "id": "cafecentral",
+        "name": "Café Central",
+        "emoji": "☕",
+        "category": "domicilios",
+        "zone": "Cabecera",
+        "address": "Cra 35 # 48-10",
+        "hours": "7:00 AM - 8:00 PM",
+        "phone": "573001112233",
+        "lat": 7.119,
+        "lng": -73.112,
+        "owner_email": "cafe@barrioya.co",
+        "owner_password": "clave-segura-2026",
+    }
+
+    # 1. Comercio cannot create a new business (403)
+    r_forbidden = client.post("/api/comercios", json=payload, headers=comercio_headers)
+    assert r_forbidden.status_code == 403
+
+    # 2. Admin creates business + owner account (201)
+    r_create = client.post("/api/comercios", json=payload, headers=admin_headers)
+    assert r_create.status_code == 201
+    created = r_create.json()
+    assert created["id"] == "cafecentral"
+    assert created["phone"] == "573001112233"
+    assert created["lat"] == pytest.approx(7.119)
+    assert len(fake_db.tables["comercios"]) == 1
+    assert len(fake_db.tables["usuarios_admin"]) == 1
+    assert fake_db.tables["usuarios_admin"][0]["email"] == "cafe@barrioya.co"
+    assert fake_db.tables["usuarios_admin"][0]["id_comercio"] == "cafecentral"
+
+    # 3. Owner can update own business; unrelated comercio gets 403
+    r_other = client.patch("/api/comercios/cafecentral", json={"phone": "573009998877"}, headers=other_headers)
+    assert r_other.status_code == 403
+
+    r_owner = client.patch(
+        "/api/comercios/cafecentral",
+        json={"phone": "573009998877", "zone": "Sotomayor"},
+        headers=comercio_headers,
+    )
+    assert r_owner.status_code == 200
+    assert r_owner.json()["phone"] == "573009998877"
+    assert r_owner.json()["zone"] == "Sotomayor"
+
+    # 4. Admin deletes business (200)
+    r_del = client.delete("/api/comercios/cafecentral", headers=admin_headers)
+    assert r_del.status_code == 200
+    assert r_del.json()["deleted"] == "cafecentral"
+    assert len(fake_db.tables["comercios"]) == 0
+
+
+def test_merchant_order_alert_and_wompi_signature(client, monkeypatch):
+    from services import whatsapp as wa_service
+
+    sent_alerts = []
+
+    async def fake_send_wa(to: str, body: str) -> bool:
+        sent_alerts.append((to, body))
+        return True
+
+    fake_db = FakeSupabase(
+        {
+            "comercios": [{"id": "panaderia", "nombre": "Panadería Don José", "telefono": "573005556677"}],
+            "pedidos": [],
+        }
+    )
+    monkeypatch.setattr(pedidos_routes, "supabase_client", fake_db)
+    monkeypatch.setattr(pedidos_routes, "SUPABASE_AVAILABLE", True)
+    monkeypatch.setattr(wa_service, "supabase_client", fake_db)
+    monkeypatch.setattr(wa_service, "send_whatsapp_message", fake_send_wa)
+    monkeypatch.setattr(wa_service, "ADMIN_ALERT_PHONE", "")
+
+    # 1. Creating an order notifies the merchant's WhatsApp phone
+    r_order = client.post("/api/pedidos", json=_valid_product_order("BY-20000001"))
+    assert r_order.status_code == 200
+    assert len(sent_alerts) == 1
+    assert sent_alerts[0][0] == "573005556677"
+    assert "BY-20000001" in sent_alerts[0][1]
+
+    # 2. Wompi signature unconfigured
+    monkeypatch.setattr(pedidos_routes, "WOMPI_PUBLIC_KEY", "")
+    monkeypatch.setattr(pedidos_routes, "WOMPI_INTEGRITY_SECRET", "")
+    r_wompi_off = client.post("/api/pagos/wompi-signature", json={"reference": "BY-20000001", "amount_cop": 4500})
+    assert r_wompi_off.status_code == 200
+    assert r_wompi_off.json()["configured"] is False
+
+    # 3. Wompi signature configured -> exact SHA-256
+    monkeypatch.setattr(pedidos_routes, "WOMPI_PUBLIC_KEY", "pub_test_123")
+    monkeypatch.setattr(pedidos_routes, "WOMPI_INTEGRITY_SECRET", "sec_test_xyz")
+    r_wompi_on = client.post("/api/pagos/wompi-signature", json={"reference": "BY-20000001", "amount_cop": 4500})
+    assert r_wompi_on.status_code == 200
+    w = r_wompi_on.json()
+    assert w["configured"] is True
+    assert w["public_key"] == "pub_test_123"
+    assert w["amount_in_cents"] == 450000
+    assert w["currency"] == "COP"
+    expected_sig = hashlib.sha256("BY-20000001450000COPsec_test_xyz".encode("utf-8")).hexdigest()
+    assert w["signature"] == expected_sig
+
+
+
 
 
 

@@ -83,6 +83,14 @@ class CartManager {
       this.items.push(entry);
     }
     this._save();
+    if (typeof window.barrioyaTrack === 'function') {
+      window.barrioyaTrack('add_to_cart', {
+        item_name: item.name,
+        business: businessName || this.businessName,
+        value: item.price || 0,
+        currency: 'COP',
+      });
+    }
   }
 
   removeFromCart(name) {

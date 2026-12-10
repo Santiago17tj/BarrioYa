@@ -610,8 +610,8 @@ animation: bounce 1.4s ease-in-out infinite;
         <!-- Domicilios -->
         <a href="servicios.html#domicilios" class="service-hero-card fade-in" id="superappDelivery">
           <div class="service-hero-media">
-            <video autoplay loop muted playsinline preload="metadata">
-              <source src="assets/videos/video-domicilios.mp4" type="video/mp4">
+            <video class="lazy-video" autoplay loop muted playsinline preload="none" poster="assets/img-domicilios.png">
+              <source data-src="assets/videos/video-domicilios.mp4" type="video/mp4">
             </video>
             <div class="service-hero-overlay"></div>
           </div>
@@ -626,8 +626,8 @@ animation: bounce 1.4s ease-in-out infinite;
         <!-- Mascotas -->
         <a href="servicios.html#mascotas" class="service-hero-card fade-in" id="superappPets">
           <div class="service-hero-media">
-            <video autoplay loop muted playsinline preload="metadata">
-              <source src="assets/videos/video-mascotas.mp4" type="video/mp4">
+            <video class="lazy-video" autoplay loop muted playsinline preload="none" poster="assets/img-mascotas.png">
+              <source data-src="assets/videos/video-mascotas.mp4" type="video/mp4">
             </video>
             <div class="service-hero-overlay"></div>
           </div>
@@ -642,8 +642,8 @@ animation: bounce 1.4s ease-in-out infinite;
         <!-- Mandados -->
         <a href="servicios.html#mandados" class="service-hero-card service-hero-card--small fade-in" id="superappErrands">
           <div class="service-hero-media">
-            <video autoplay loop muted playsinline preload="metadata">
-              <source src="assets/videos/video-mandados.mp4" type="video/mp4">
+            <video class="lazy-video" autoplay loop muted playsinline preload="none" poster="assets/img-mandados.png">
+              <source data-src="assets/videos/video-mandados.mp4" type="video/mp4">
             </video>
             <div class="service-hero-overlay"></div>
           </div>
@@ -658,8 +658,8 @@ animation: bounce 1.4s ease-in-out infinite;
         <!-- Técnicos -->
         <a href="servicios.html#tecnicos" class="service-hero-card service-hero-card--small fade-in" id="superappTech">
           <div class="service-hero-media">
-            <video autoplay loop muted playsinline preload="metadata">
-              <source src="assets/videos/video-tecnicos.mp4" type="video/mp4">
+            <video class="lazy-video" autoplay loop muted playsinline preload="none" poster="assets/img-tecnicos.png">
+              <source data-src="assets/videos/video-tecnicos.mp4" type="video/mp4">
             </video>
             <div class="service-hero-overlay"></div>
           </div>
@@ -1851,10 +1851,11 @@ animation: bounce 1.4s ease-in-out infinite;
   </nav>
 
   <!-- Scripts -->
-  <script src="js/config.js?v=63"></script>
-  <script src="js/main.js?v=63"></script>
-  <script src="js/auth.js?v=63"></script>
-  <script src="js/cart.js?v=63"></script>
+  <script src="js/config.js?v=67"></script>
+  <script src="js/analytics.js?v=67"></script>
+  <script src="js/main.js?v=67"></script>
+  <script src="js/auth.js?v=67"></script>
+  <script src="js/cart.js?v=67"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
@@ -1891,11 +1892,11 @@ animation: bounce 1.4s ease-in-out infinite;
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""></script>
-  <script src="js/tracking.js?v=64"></script>
-  <script src="js/checkout.js?v=64"></script>
-  <script src="js/menu-page.js?v=64"></script>
-  <script src="js/bot-demo.js?v=66"></script>
-  <script src="js/router.js?v=64"></script>
+  <script src="js/tracking.js?v=67"></script>
+  <script src="js/checkout.js?v=67"></script>
+  <script src="js/menu-page.js?v=67"></script>
+  <script src="js/bot-demo.js?v=67"></script>
+  <script src="js/router.js?v=67"></script>
 
   <!-- ═══════════════════════════════════════════════════════════
        PRELOADER / SPLASH SCREEN – JavaScript
