@@ -338,3 +338,147 @@ body.bot-page,
   color: #fff;
   border-color: #00C853;
 }
+
+/* ── Location Trigger & Picker Popover ── */
+.bot-loc-trigger-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 200, 83, 0.3);
+  background: #FFFFFF;
+  font-size: 1.2rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.bot-loc-trigger-btn:hover {
+  background: #ECFDF5;
+  transform: scale(1.06);
+}
+
+.bot-location-picker {
+  background: #FFFFFF;
+  border-top: 1px solid rgba(0, 200, 83, 0.25);
+  padding: 0.75rem 1.25rem;
+  font-family: 'Outfit', sans-serif;
+}
+.bot-loc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #065F46;
+  margin-bottom: 0.55rem;
+}
+.bot-loc-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #6B7280;
+  font-size: 0.95rem;
+}
+.bot-loc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.bot-loc-gps-btn {
+  background: #00C853;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 999px;
+  padding: 0.42rem 0.85rem;
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bot-loc-gps-btn:hover { background: #00A844; }
+.bot-loc-zone-btn {
+  background: #F3F4F6;
+  color: #1F2937;
+  border: 1px solid #E5E7EB;
+  border-radius: 999px;
+  padding: 0.4rem 0.75rem;
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bot-loc-zone-btn:hover {
+  background: #ECFDF5;
+  border-color: #00C853;
+  color: #047857;
+}
+
+/* ── Yellow Pages Nearby Business Cards ── */
+.bot-nearby-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+.bot-nearby-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 200, 83, 0.22);
+  border-radius: 14px;
+  padding: 0.75rem;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.bot-nearby-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.bot-nearby-name {
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: #111827;
+}
+.bot-nearby-dist {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.bot-nearby-dist--near {
+  background: #DCFCE7;
+  color: #15803D;
+}
+.bot-nearby-dist--far {
+  background: #FEF3C7;
+  color: #B45309;
+}
+.bot-nearby-meta {
+  font-size: 0.74rem;
+  color: #4B5563;
+}
+.bot-nearby-items {
+  font-size: 0.74rem;
+  color: #065F46;
+  background: #F0FDF4;
+  border-radius: 8px;
+  padding: 0.35rem 0.5rem;
+}
+.bot-nearby-btn {
+  margin-top: 0.25rem;
+  background: #00C853;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 9px;
+  padding: 0.42rem 0.65rem;
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bot-nearby-btn:hover { background: #00A844; }

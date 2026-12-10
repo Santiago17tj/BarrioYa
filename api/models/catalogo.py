@@ -48,6 +48,10 @@ class Business(BaseModel):
     emoji: str
     category: str                    # "domicilios" | "mascotas" | "mandados" | "tecnicos"
     zone: str
+    lat: float | None = None
+    lng: float | None = None
+    address: str | None = None
+    hours: str | None = None
     items: list[CatalogItem]
 
 

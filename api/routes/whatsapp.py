@@ -25,8 +25,11 @@ bot_router = APIRouter(prefix="/api/bot", tags=["Bot Conversacional"])
 
 class BotChatRequest(BaseModel):
     session_id: str = Field(min_length=3, max_length=80)
-    message: str = Field(min_length=1, max_length=500)
+    message: str = Field(default="", max_length=500)
     sender_name: str = Field(default="Vecino", max_length=80)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+    location_label: str | None = Field(default=None, max_length=140)
 
 
 class BotResetRequest(BaseModel):
@@ -38,10 +41,18 @@ class BotResetRequest(BaseModel):
     summary="Chat conversacional con el motor real del bot BarrioYa",
 )
 async def bot_chat(payload: BotChatRequest):
+    location = None
+    if payload.lat is not None and payload.lng is not None:
+        location = {
+            "lat": payload.lat,
+            "lng": payload.lng,
+            "label": payload.location_label or f"{payload.lat:.4f}, {payload.lng:.4f}",
+        }
     return await handle_bot_turn(
         session_id=payload.session_id,
         message_text=payload.message,
         sender_name=payload.sender_name,
+        location=location,
     )
 
 

@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-  <link rel="stylesheet" href="css/styles.css?v=65">
-  <link rel="stylesheet" href="css/bot-demo.css?v=65">
-  <link rel="stylesheet" href="css/landing-revamp.css?v=65">
-  <link rel="stylesheet" href="css/bot-demo-light.css?v=65">
+  <link rel="stylesheet" href="css/styles.css?v=66">
+  <link rel="stylesheet" href="css/bot-demo.css?v=66">
+  <link rel="stylesheet" href="css/landing-revamp.css?v=66">
+  <link rel="stylesheet" href="css/bot-demo-light.css?v=66">
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
@@ -64,7 +64,7 @@
 
   <!-- Bot Banner -->
   <div class="demo-banner bot-demo-banner">
-    🤖 Asistente BarrioYa — Pide domicilios y servicios del barrio en lenguaje natural
+    📍 Páginas Amarillas inteligentes del barrio — Envía tu ubicación y descubre comercios a menos de 2 km
   </div>
 
   <!-- ═══════════════════ BOT CHAT ═══════════════════ -->
@@ -84,19 +84,19 @@
         </div>
         <div class="sidebar-features">
           <h5>Prueba decirle 👇</h5>
+          <button type="button" class="bot-prompt-chip" data-prompt="¿Qué hay cerca de mí en Cabecera?">📍 "¿Qué hay cerca en Cabecera?"</button>
+          <button type="button" class="bot-prompt-chip" data-prompt="¿Dónde compro leche cerca?">🥛 "¿Dónde compro leche cerca?"</button>
+          <button type="button" class="bot-prompt-chip" data-prompt="Necesito un plomero cerca en Cabecera">🔧 "Plomero cerca en Cabecera"</button>
           <button type="button" class="bot-prompt-chip" data-prompt="Quiero 3 empanadas de carne y 2 jugos de lulo">🥟 "3 empanadas y 2 jugos"</button>
-          <button type="button" class="bot-prompt-chip" data-prompt="Necesito un paseador de perro">🐾 "Necesito un paseador"</button>
           <button type="button" class="bot-prompt-chip" data-prompt="¿Qué tienen barato menos de 10000?">💡 "¿Qué hay barato?"</button>
-          <button type="button" class="bot-prompt-chip" data-prompt="Muéstrame el menú de Restaurante La Sazón">🍛 "Menú de La Sazón"</button>
-          <button type="button" class="bot-prompt-chip" data-prompt="Quiero pedir un técnico electricista">🔧 "Necesito un electricista"</button>
         </div>
         <div class="sidebar-features">
           <h5>Capacidades del Bot</h5>
+          <div class="feature-item"><span>📍</span> Páginas Amarillas por ubicación GPS</div>
           <div class="feature-item"><span>🗣️</span> Pide directo en una sola frase</div>
           <div class="feature-item"><span>🛒</span> Arma y edita tu carrito en vivo</div>
           <div class="feature-item"><span>💳</span> Nequi, Daviplata, Bancolombia o Efectivo</div>
-          <div class="feature-item"><span>📦</span> Registra pedidos reales + tracking</div>
-          <div class="feature-item"><span>📲</span> Motor listo para WhatsApp Cloud API</div>
+          <div class="feature-item"><span>📦</span> Pedidos reales + tracking en vivo</div>
         </div>
       </aside>
 
@@ -131,8 +131,25 @@
 
         <div id="quickRepliesContainer"></div>
 
+        <!-- Location Popover (GPS real o barrios Bucaramanga) -->
+        <div class="bot-location-picker" id="botLocationPicker" style="display:none;">
+          <div class="bot-loc-header">
+            <span>📍 Comparte tu ubicación para ver comercios cercanos</span>
+            <button type="button" class="bot-loc-close" id="botLocClose" aria-label="Cerrar">✕</button>
+          </div>
+          <div class="bot-loc-actions">
+            <button type="button" class="bot-loc-gps-btn" id="botUseGpsBtn">🎯 Usar mi GPS actual</button>
+            <button type="button" class="bot-loc-zone-btn" data-zone="cabecera" data-lat="7.1174" data-lng="-73.1135" data-label="Cabecera del Llano">Cabecera</button>
+            <button type="button" class="bot-loc-zone-btn" data-zone="sotomayor" data-lat="7.1215" data-lng="-73.1178" data-label="Sotomayor">Sotomayor</button>
+            <button type="button" class="bot-loc-zone-btn" data-zone="provenza" data-lat="7.0928" data-lng="-73.1165" data-label="Provenza">Provenza</button>
+            <button type="button" class="bot-loc-zone-btn" data-zone="ciudadela" data-lat="7.1108" data-lng="-73.1246" data-label="La Ciudadela">La Ciudadela</button>
+            <button type="button" class="bot-loc-zone-btn" data-zone="centro" data-lat="7.1254" data-lng="-73.1198" data-label="Centro (Comuna 15)">Centro</button>
+          </div>
+        </div>
+
         <div class="bot-chat-input-area">
-          <input type="text" class="bot-chat-input" id="chatInput" placeholder="Escribe tu mensaje..." autocomplete="off">
+          <button type="button" class="bot-loc-trigger-btn" id="botLocationBtn" title="Enviar mi ubicación para ver qué hay cerca" aria-label="Enviar ubicación">📍</button>
+          <input type="text" class="bot-chat-input" id="chatInput" placeholder="Pregunta qué hay cerca o escribe tu pedido..." autocomplete="off">
           <button class="bot-send-btn" id="sendBtn" aria-label="Enviar mensaje">
             <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
           </button>
@@ -155,14 +172,14 @@
     </div>
   </div>
 
-  <script src="js/config.js?v=65"></script>
-  <script src="js/main.js?v=65"></script>
-  <script src="js/cart.js?v=65"></script>
-  <script src="js/bot-demo.js?v=65"></script>
+  <script src="js/config.js?v=66"></script>
+  <script src="js/main.js?v=66"></script>
+  <script src="js/cart.js?v=66"></script>
+  <script src="js/bot-demo.js?v=66"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=26')
+        navigator.serviceWorker.register('/sw.js?v=27')
           .then(reg => console.log('[SW] Registered:', reg.scope))
           .catch(err => console.warn('[SW] Registration failed:', err));
       });

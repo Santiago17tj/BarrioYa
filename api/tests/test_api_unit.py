@@ -599,4 +599,48 @@ def test_whatsapp_bot_reply_engine(client, monkeypatch):
     assert extracted["location"]["lat"] == 7.119
 
 
+def test_yellow_pages_nearby_api_and_bot_location(client, monkeypatch):
+    from services import whatsapp as wa_service
+
+    monkeypatch.setattr(wa_service, "supabase_client", None)
+    monkeypatch.setattr(wa_service, "SUPABASE_AVAILABLE", False)
+    wa_service._sessions.clear()
+
+    # 1. GET /api/catalogo/cerca from Provenza -> Tienda Doña Carmen is #1 closest
+    r_prov = client.get("/api/catalogo/cerca", params={"lat": 7.0929, "lng": -73.1164, "radio_km": 2.0})
+    assert r_prov.status_code == 200
+    b_prov = r_prov.json()["businesses"]
+    assert b_prov[0]["id"] == "tienda"
+    assert b_prov[0]["within_radius"] is True
+    assert b_prov[0]["distance_m"] < 200
+
+    # 2. Filtered search q=plomeria -> returns tecnicos
+    r_q = client.get("/api/catalogo/cerca", params={"lat": 7.1254, "lng": -73.1198, "q": "plomer"})
+    assert r_q.status_code == 200
+    assert r_q.json()["businesses"][0]["id"] == "tecnicos"
+
+    # 3. Bot remembers pending need ("leche") -> user shares GPS pin -> answers immediately!
+    sid = "yellow-pages-user"
+    q1 = client.post("/api/bot/chat", json={"session_id": sid, "message": "¿Dónde compro leche cerca?"})
+    assert q1.status_code == 200
+    assert "ubicación" in q1.json()["reply"].lower()
+
+    q2 = client.post(
+        "/api/bot/chat",
+        json={"session_id": sid, "message": "", "lat": 7.0930, "lng": -73.1165, "location_label": "Provenza"},
+    )
+    assert q2.status_code == 200
+    d2 = q2.json()
+    assert len(d2["nearby_businesses"]) >= 1
+    assert d2["nearby_businesses"][0]["id"] == "tienda"
+    assert "Tienda Doña Carmen" in d2["reply"]
+
+    # 4. Direct neighborhood query ("qué hay cerca en Cabecera") -> Panadería & Mascotas first
+    q3 = client.post("/api/bot/chat", json={"session_id": "cabecera-user", "message": "¿Qué hay cerca en Cabecera?"})
+    assert q3.status_code == 200
+    top_ids = [b["id"] for b in q3.json()["nearby_businesses"][:2]]
+    assert set(top_ids) == {"panaderia", "mascotas"}
+
+
+
 

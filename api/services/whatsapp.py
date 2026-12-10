@@ -22,6 +22,7 @@ Capacidades:
 from __future__ import annotations
 
 import logging
+import math
 import re
 import time
 import unicodedata
@@ -39,7 +40,7 @@ from config.settings import (
     WHATSAPP_API_TOKEN,
     WHATSAPP_PHONE_NUMBER_ID,
 )
-from data.catalogo_seed import CATALOG
+from data.catalogo_seed import BUCARAMANGA_ZONES, CATALOG, DEFAULT_GEO_BY_ID
 
 logger = logging.getLogger("barrioya.whatsapp")
 
@@ -139,6 +140,8 @@ def _get_session(session_id: str) -> dict[str, Any]:
             "payment_method": "",
             "pending_order_id": None,
             "last_order_id": None,
+            "user_location": None,
+            "pending_nearby_query": None,
             "updated_at": now,
         }
         _sessions[session_id] = sess
@@ -219,10 +222,10 @@ def extract_message_data(payload: dict) -> dict | None:
 
 
 def _load_businesses() -> list[dict]:
-    """Obtiene comercios y sus ítems desde Supabase o CATALOG seed."""
+    """Obtiene comercios (con geo/horario) y sus ítems desde Supabase o CATALOG seed."""
     if supabase_client and SUPABASE_AVAILABLE:
         try:
-            biz_rows = supabase_client.table("comercios").select("id, nombre, emoji, categoria, zona").execute().data or []
+            biz_rows = supabase_client.table("comercios").select("*").execute().data or []
             if biz_rows:
                 ids = [b["id"] for b in biz_rows]
                 item_rows = (
@@ -235,6 +238,7 @@ def _load_businesses() -> list[dict]:
                 )
                 result = []
                 for b in biz_rows:
+                    fb = DEFAULT_GEO_BY_ID.get(b["id"], {})
                     items = [
                         {
                             "id": str(it.get("id")) if it.get("id") is not None else None,
@@ -256,6 +260,10 @@ def _load_businesses() -> list[dict]:
                             "emoji": b.get("emoji") or "🏪",
                             "category": b.get("categoria") or "",
                             "zone": b.get("zona") or "Bucaramanga",
+                            "lat": b.get("lat") if b.get("lat") is not None else fb.get("lat"),
+                            "lng": b.get("lng") if b.get("lng") is not None else fb.get("lng"),
+                            "address": b.get("direccion") or fb.get("address") or b.get("zona") or "Bucaramanga",
+                            "hours": b.get("horario") or fb.get("hours") or "7:00 AM - 9:00 PM",
                             "items": items,
                         }
                     )
@@ -270,6 +278,10 @@ def _load_businesses() -> list[dict]:
             "emoji": b.emoji,
             "category": b.category,
             "zone": b.zone,
+            "lat": b.lat if b.lat is not None else DEFAULT_GEO_BY_ID.get(b.id, {}).get("lat"),
+            "lng": b.lng if b.lng is not None else DEFAULT_GEO_BY_ID.get(b.id, {}).get("lng"),
+            "address": b.address or DEFAULT_GEO_BY_ID.get(b.id, {}).get("address") or b.zone,
+            "hours": b.hours or DEFAULT_GEO_BY_ID.get(b.id, {}).get("hours") or "7:00 AM - 9:00 PM",
             "items": [
                 {
                     "id": it.id,
@@ -286,6 +298,116 @@ def _load_businesses() -> list[dict]:
         }
         for b in CATALOG
     ]
+
+
+def _haversine_m(lat1: float, lng1: float, lat2: float, lng2: float) -> int:
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return int(round(2 * r * math.asin(math.sqrt(a))))
+
+
+def _detect_zone_in_text(text: str) -> dict | None:
+    """Detecta si el usuario mencionó un barrio de Bucaramanga o tocó zone:<key>."""
+    clean = _norm(text)
+    if clean.startswith("zone:"):
+        key = clean.split(":", 1)[1].strip()
+        return BUCARAMANGA_ZONES.get(key)
+    for key, info in BUCARAMANGA_ZONES.items():
+        if key in clean:
+            return info
+    return None
+
+
+def _extract_nearby_need(text: str) -> str:
+    """Extrae qué está buscando el usuario en una consulta tipo Páginas Amarillas."""
+    clean = _norm(text)
+    noise = [
+        "que hay cerca de mi", "que hay cerca", "cerca de mi", "cerca mio",
+        "paginas amarillas", "directorio", "negocios cerca", "tiendas cerca",
+        "donde compro", "donde comprar", "donde consigo", "donde encuentro",
+        "donde venden", "donde hay", "necesito un", "necesito una", "necesito",
+        "busco un", "busco una", "busco", "quiero comprar", "estoy en",
+        "por aqui", "alrededor", "en el sector", "en el barrio", "cerca de",
+        "cerca", "abierto", "abiertos", "barrio", "sector", "bucaramanga",
+    ]
+    for phrase in noise:
+        clean = clean.replace(phrase, " ")
+    for zkey in BUCARAMANGA_ZONES:
+        clean = clean.replace(zkey, " ")
+    tokens = [t for t in re.findall(r"[a-z0-9]+", clean) if t not in STOPWORDS and len(t) > 2]
+    return " ".join(tokens).strip()
+
+
+def _is_nearby_intent(text: str) -> bool:
+    clean = _norm(text)
+    triggers = (
+        "cerca", "ubicacion", "paginas amarillas", "directorio", "por aqui",
+        "alrededor", "donde compro", "donde comprar", "donde consigo",
+        "donde venden", "donde encuentro", "donde hay", "estoy en ",
+        "que hay en ", "negocios en ", "zone:",
+    )
+    return any(t in clean for t in triggers)
+
+
+def _rank_nearby_businesses(
+    lat: float,
+    lng: float,
+    businesses: list[dict],
+    need_query: str = "",
+    radius_km: float = 2.0,
+) -> list[dict]:
+    """Ordena comercios por cercanía real y filtra si el usuario busca un producto/servicio."""
+    need_clean = _norm(need_query)
+    need_stems = [_stem(w) for w in re.findall(r"[a-z0-9]+", need_clean) if len(w) > 2]
+    radius_m = int(radius_km * 1000)
+
+    ranked = []
+    for b in businesses:
+        b_lat = b.get("lat")
+        b_lng = b.get("lng")
+        if b_lat is None or b_lng is None:
+            fb = DEFAULT_GEO_BY_ID.get(b["id"], {})
+            b_lat = fb.get("lat", 7.1180)
+            b_lng = fb.get("lng", -73.1140)
+
+        matching_items = []
+        if need_stems:
+            biz_blob = _norm(f"{b['id']} {b['name']} {b.get('category', '')}")
+            cat_kws = CATEGORY_KEYWORDS.get(_norm(b["id"]), [])
+            biz_hit = any(st in biz_blob or any(st in _stem(k) or _stem(k) in st for k in cat_kws) for st in need_stems)
+            for it in b.get("items", []):
+                if _score_item(need_clean, it) >= 4 or any(st in _norm(it["name"]) for st in need_stems):
+                    matching_items.append(it)
+            if not biz_hit and not matching_items:
+                continue
+
+        dist_m = _haversine_m(lat, lng, float(b_lat), float(b_lng))
+        dist_label = f"{dist_m} m" if dist_m < 1000 else f"{dist_m / 1000:.1f} km"
+        eta_min = max(5, min(40, int(round(dist_m / 120)) + 5))
+
+        ranked.append({
+            "id": b["id"],
+            "name": b["name"],
+            "emoji": b.get("emoji") or "🏪",
+            "category": b.get("category") or "",
+            "zone": b.get("zone") or "Bucaramanga",
+            "address": b.get("address") or b.get("zone") or "",
+            "hours": b.get("hours") or "7:00 AM - 9:00 PM",
+            "distance_m": dist_m,
+            "distance_label": dist_label,
+            "eta_min": eta_min,
+            "within_radius": dist_m <= radius_m,
+            "matching_items": [
+                {"name": it["name"], "price": int(it["price"]), "emoji": it.get("emoji") or "🛍️"}
+                for it in (matching_items if matching_items else b.get("items", [])[:3])[:3]
+            ],
+        })
+
+    ranked.sort(key=lambda x: x["distance_m"])
+    return ranked
 
 
 def _lookup_order_status(order_id: str) -> dict | None:
@@ -608,6 +730,7 @@ def _reply(
     menu_items: list[dict] | None = None,
     order_card: dict | None = None,
     confirmed_order: dict | None = None,
+    nearby_businesses: list[dict] | None = None,
     list_title: str | None = None,
 ) -> dict[str, Any]:
     return {
@@ -617,9 +740,57 @@ def _reply(
         "menu_items": menu_items or [],
         "order_card": order_card,
         "confirmed_order": confirmed_order,
+        "nearby_businesses": nearby_businesses or [],
+        "user_location": sess.get("user_location"),
         "list_title": list_title,
         "cart": _session_cart_payload(sess),
     }
+
+
+def _nearby_directory_response(
+    sess: dict,
+    businesses: list[dict],
+    need_query: str = "",
+) -> dict[str, Any]:
+    """Construye la respuesta tipo 'Páginas Amarillas del Barrio' ordenada por cercanía."""
+    loc = sess["user_location"]
+    ranked = _rank_nearby_businesses(loc["lat"], loc["lng"], businesses, need_query=need_query, radius_km=2.0)
+
+    if not ranked and need_query:
+        ranked = _rank_nearby_businesses(loc["lat"], loc["lng"], businesses, need_query="", radius_km=2.0)
+        header = (
+            f"📍 Ubicación: *{loc['label']}*\n"
+            f"No encontré exactamente *\"{need_query}\"*, pero esto es lo que tienes más cerca ahora mismo:"
+        )
+    elif need_query:
+        header = f"📍 Cerca de *{loc['label']}* para *\"{need_query}\"* (ordenado por cercanía):"
+    else:
+        in_2km = sum(1 for r in ranked if r["within_radius"])
+        header = (
+            f"📍 *Páginas Amarillas cerca de {loc['label']}*\n"
+            f"Encontré *{in_2km}* opciones a menos de 2 km (y {len(ranked)} en total):"
+        )
+
+    lines = [header, ""]
+    for idx, b in enumerate(ranked[:5], 1):
+        badge = "🟢" if b["within_radius"] else "🟡"
+        preview = ", ".join(f"{it['name']} ({_fmt_cop(it['price'])})" for it in b["matching_items"][:2])
+        lines.append(
+            f"{idx}. {b['emoji']} *{b['name']}* — {badge} *{b['distance_label']}* (~{b['eta_min']} min)\n"
+            f"   📍 {b['address']} · 🕒 {b['hours']}\n"
+            f"   ✨ {preview}"
+        )
+
+    lines.append("\n👇 Toca un comercio para ver su menú o pregúntame qué necesitas (ej: *\"dónde compro pan cerca\"*).")
+    sess["state"] = "SELECT_BUSINESS"
+    qrs = [{"label": f"{b['emoji']} {b['name']} ({b['distance_label']})", "value": f"biz:{b['id']}"} for b in ranked[:4]]
+    return _reply(
+        "\n".join(lines),
+        sess,
+        quick_replies=qrs,
+        nearby_businesses=ranked[:6],
+        list_title="Cerca de ti",
+    )
 
 
 def _menu_response(business: dict, sess: dict, intro: str | None = None) -> dict[str, Any]:
@@ -642,17 +813,45 @@ async def handle_bot_turn(
     session_id: str,
     message_text: str,
     sender_name: str = "Vecino",
+    location: dict | None = None,
 ) -> dict[str, Any]:
     """
     Procesa un turno conversacional completo (usado por /api/bot/chat y /api/webhook/whatsapp).
-    Devuelve texto, botones rápidos, ítems interactivos, tarjeta de resumen y pedido creado.
+    Soporta ubicación GPS nativa, directorio cercano (Páginas Amarillas), NLP, pagos y pedidos reales.
     """
     raw = (message_text or "").strip()
     clean = _norm(raw)
     sess = _get_session(session_id)
     businesses = _load_businesses()
 
-    # ── 0. Comandos globales en cualquier estado ──
+    # ── 0A. Si el usuario compartió un pin GPS real ──
+    if location and location.get("lat") is not None and location.get("lng") is not None:
+        loc_obj = {
+            "lat": float(location["lat"]),
+            "lng": float(location["lng"]),
+            "label": location.get("label") or f"{float(location['lat']):.4f}, {float(location['lng']):.4f}",
+        }
+        sess["user_location"] = loc_obj
+
+        if sess["state"] == "ENTER_ADDRESS":
+            sess["address"] = loc_obj["label"]
+            sess["state"] = "SELECT_PAYMENT"
+            return _reply(
+                f"📍 ¡Recibí tu ubicación!: *{loc_obj['label']}*\n\n💳 ¿Cómo deseas pagar tu pedido?",
+                sess,
+                quick_replies=[
+                    {"label": "📱 Nequi", "value": "pay:nequi"},
+                    {"label": "💚 Daviplata", "value": "pay:daviplata"},
+                    {"label": "💵 Efectivo", "value": "pay:efectivo"},
+                    {"label": "🏦 Bancolombia", "value": "pay:bancolombia"},
+                ],
+                list_title="Método de pago",
+            )
+
+        pending_need = sess.pop("pending_nearby_query", None) or _extract_nearby_need(raw)
+        return _nearby_directory_response(sess, businesses, need_query=pending_need)
+
+    # ── 0B. Comandos globales en cualquier estado ──
     if clean in ("reiniciar", "reset", "nuevo pedido", "empezar de nuevo"):
         last_id = sess.get("last_order_id")
         reset_session(session_id)
@@ -705,6 +904,47 @@ async def handle_bot_turn(
                 {"label": "🔄 Nuevo pedido", "value": "nuevo pedido"},
                 {"label": "📋 Ver negocios", "value": "ver negocios"},
             ],
+        )
+
+    # ── 0C. Páginas Amarillas del Barrio ("qué hay cerca", "dónde compro X", "zone:cabecera") ──
+    has_inline_order_addr = bool(_extract_inline_address(raw))
+    if sess["state"] != "ENTER_ADDRESS" and (
+        _is_nearby_intent(raw) or (_detect_zone_in_text(raw) and not has_inline_order_addr)
+    ):
+        detected_zone = _detect_zone_in_text(raw)
+        need = _extract_nearby_need(raw)
+
+        if detected_zone:
+            sess["user_location"] = {
+                "lat": detected_zone["lat"],
+                "lng": detected_zone["lng"],
+                "label": detected_zone["label"],
+            }
+            if not need and sess.get("pending_nearby_query"):
+                need = sess.pop("pending_nearby_query")
+            return _nearby_directory_response(sess, businesses, need_query=need)
+
+        if sess.get("user_location"):
+            return _nearby_directory_response(sess, businesses, need_query=need)
+
+        if need:
+            sess["pending_nearby_query"] = need
+        ask_intro = (
+            f"📍 ¡Claro! Para mostrarte dónde conseguir *{need}* más cerca de ti, "
+            if need
+            else "📍 ¡Con gusto! Para mostrarte las *Páginas Amarillas de tu barrio* (lo que tienes a menos de 2 km), "
+        )
+        return _reply(
+            ask_intro + "compárteme tu *ubicación 📍* o toca tu barrio en Bucaramanga:",
+            sess,
+            quick_replies=[
+                {"label": "📍 Cabecera", "value": "zone:cabecera"},
+                {"label": "📍 Sotomayor", "value": "zone:sotomayor"},
+                {"label": "📍 Provenza", "value": "zone:provenza"},
+                {"label": "📍 La Ciudadela", "value": "zone:ciudadela"},
+                {"label": "📍 Centro", "value": "zone:centro"},
+            ],
+            list_title="Elegir mi barrio",
         )
 
     # Consulta por presupuesto ("barato", "menos de 10000", "economico")
@@ -1205,7 +1445,12 @@ async def process_incoming_message(message_data: dict) -> str:
     )
 
     await mark_message_read(message_id)
-    turn = await handle_bot_turn(sender, message_text, sender_name=sender_name)
+    turn = await handle_bot_turn(
+        sender,
+        message_text,
+        sender_name=sender_name,
+        location=message_data.get("location"),
+    )
     await send_whatsapp_message(
         sender,
         turn["reply"],

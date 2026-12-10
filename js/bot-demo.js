@@ -16,6 +16,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const cartConfirmBtn = document.getElementById('botCartConfirmBtn');
   const cartClearBtn = document.getElementById('botCartClearBtn');
   const resetBtn = document.getElementById('botResetBtn');
+  const locBtn = document.getElementById('botLocationBtn');
+  const locPicker = document.getElementById('botLocationPicker');
+  const locClose = document.getElementById('botLocClose');
+  const useGpsBtn = document.getElementById('botUseGpsBtn');
 
   if (!messagesContainer || !chatInput || !sendBtn) return;
 
@@ -104,6 +108,28 @@ document.addEventListener('DOMContentLoaded', () => {
     ).join('')}</div>`;
   }
 
+  function renderNearbyCards(nearby) {
+    if (!Array.isArray(nearby) || !nearby.length) return '';
+    return `<div class="bot-nearby-grid">${nearby.slice(0, 6).map(b => {
+      const distClass = b.within_radius ? 'bot-nearby-dist--near' : 'bot-nearby-dist--far';
+      const itemsText = (b.matching_items || [])
+        .slice(0, 2)
+        .map(it => `${escapeHtml(it.emoji || '')} ${escapeHtml(it.name)} (${formatPrice(it.price)})`)
+        .join(' · ');
+      return `
+        <div class="bot-nearby-card">
+          <div class="bot-nearby-head">
+            <span class="bot-nearby-name">${escapeHtml(b.emoji || '🏪')} ${escapeHtml(b.name)}</span>
+            <span class="bot-nearby-dist ${distClass}">📍 ${escapeHtml(b.distance_label)}</span>
+          </div>
+          <div class="bot-nearby-meta">📌 ${escapeHtml(b.address || b.zone)} · ~${b.eta_min} min</div>
+          <div class="bot-nearby-meta">🕒 ${escapeHtml(b.hours || 'Abierto hoy')}</div>
+          ${itemsText ? `<div class="bot-nearby-items">${itemsText}</div>` : ''}
+          <button type="button" class="bot-nearby-btn" data-open-biz="${escapeHtml(b.id)}" data-biz-name="${escapeHtml(b.name)}">Ver menú / Pedir →</button>
+        </div>`;
+    }).join('')}</div>`;
+  }
+
   function smoothScrollToBottom() {
     messagesContainer.scrollTo({ top: messagesContainer.scrollHeight, behavior: 'smooth' });
   }
@@ -169,24 +195,32 @@ document.addEventListener('DOMContentLoaded', () => {
     smoothScrollToBottom();
   }
 
-  async function sendToBot(messageValue, displayLabel = null) {
+  async function sendToBot(messageValue, displayLabel = null, locationPayload = null) {
     const text = String(messageValue || '').trim();
-    if (!text || sending) return;
+    if ((!text && !locationPayload) || sending) return;
     sending = true;
 
-    addMessage(displayLabel || text, 'user');
+    addMessage(displayLabel || text || `📍 ${locationPayload.label}`, 'user');
     if (quickRepliesContainer) quickRepliesContainer.innerHTML = '';
+    if (locPicker) locPicker.style.display = 'none';
     showTyping();
 
     try {
+      const reqBody = {
+        session_id: sessionId,
+        message: text,
+        sender_name: 'Vecino',
+      };
+      if (locationPayload && locationPayload.lat != null && locationPayload.lng != null) {
+        reqBody.lat = locationPayload.lat;
+        reqBody.lng = locationPayload.lng;
+        reqBody.location_label = locationPayload.label || '';
+      }
+
       const resp = await fetch(`${API_BASE}/api/bot/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          session_id: sessionId,
-          message: text,
-          sender_name: 'Vecino',
-        }),
+        body: JSON.stringify(reqBody),
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
@@ -200,6 +234,14 @@ document.addEventListener('DOMContentLoaded', () => {
           'bot',
           true
         );
+      } else if (Array.isArray(data.nearby_businesses) && data.nearby_businesses.length) {
+        const locTitle = data.user_location ? escapeHtml(data.user_location.label) : 'tu ubicación';
+        const in2km = data.nearby_businesses.filter(b => b.within_radius).length;
+        const headerHtml =
+          `📍 <strong>Páginas Amarillas cerca de ${locTitle}</strong><br>` +
+          `<span style="font-size:0.84rem;color:#4B5563;">${in2km} comercios a menos de 2 km (ordenados de más cercano a más lejano):</span>` +
+          renderNearbyCards(data.nearby_businesses);
+        addMessage(headerHtml, 'bot', true);
       } else {
         const bodyHtml = formatWhatsAppText(data.reply || '') + renderMenuChips(data.menu_items);
         addMessage(bodyHtml, 'bot', true);
@@ -252,13 +294,66 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Click en chips de menú dentro de mensajes
+  // Click en chips de menú o tarjetas "Cerca de ti" dentro de mensajes
   messagesContainer.addEventListener('click', (e) => {
     const chip = e.target.closest('.bot-menu-chip');
-    if (!chip) return;
-    const itemName = chip.dataset.addItem;
-    if (itemName) sendToBot(itemName, `+ ${itemName}`);
+    if (chip) {
+      const itemName = chip.dataset.addItem;
+      if (itemName) sendToBot(itemName, `+ ${itemName}`);
+      return;
+    }
+    const nearbyBtn = e.target.closest('.bot-nearby-btn');
+    if (nearbyBtn) {
+      const bizId = nearbyBtn.dataset.openBiz;
+      const bizName = nearbyBtn.dataset.bizName || bizId;
+      if (bizId) sendToBot(`biz:${bizId}`, `🏪 Ver ${bizName}`);
+    }
   });
+
+  // Botón 📍 Ubicación y selector rápido de barrios
+  if (locBtn && locPicker) {
+    locBtn.addEventListener('click', () => {
+      locPicker.style.display = locPicker.style.display === 'none' ? 'block' : 'none';
+    });
+  }
+  if (locClose && locPicker) {
+    locClose.addEventListener('click', () => { locPicker.style.display = 'none'; });
+  }
+  document.querySelectorAll('.bot-loc-zone-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const lat = parseFloat(btn.dataset.lat);
+      const lng = parseFloat(btn.dataset.lng);
+      const label = btn.dataset.label || btn.textContent.trim();
+      sendToBot('', `📍 Mi ubicación: ${label}`, { lat, lng, label });
+    });
+  });
+  if (useGpsBtn) {
+    useGpsBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        addMessage('Tu navegador no soporta GPS. Elige tu barrio arriba 📍', 'bot');
+        return;
+      }
+      useGpsBtn.disabled = true;
+      useGpsBtn.textContent = '📡 Ubicando...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          useGpsBtn.disabled = false;
+          useGpsBtn.textContent = '🎯 Usar mi GPS actual';
+          sendToBot('', '📍 Mi ubicación GPS', {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            label: 'Mi ubicación GPS',
+          });
+        },
+        () => {
+          useGpsBtn.disabled = false;
+          useGpsBtn.textContent = '🎯 Usar mi GPS actual';
+          addMessage('No pude acceder al GPS. Toca uno de los barrios de Bucaramanga arriba 📍', 'bot');
+        },
+        { timeout: 8000 }
+      );
+    });
+  }
 
   // Click en sugerencias del sidebar
   document.querySelectorAll('.bot-prompt-chip').forEach(btn => {
@@ -315,18 +410,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     addMessage(
-      '¡Hola! 👋 Soy el asistente inteligente de <strong>BarrioYa</strong>.<br><br>' +
-      'Puedes escribirme directo lo que necesitas en una sola frase (por ejemplo: <em>"Quiero 3 empanadas y 2 jugos"</em>), ' +
-      'preguntar qué hay barato, consultar tu pedido <code>BY-XXXXXXXX</code> o elegir una opción 👇',
+      '¡Hola! 👋 Soy las <strong>Páginas Amarillas inteligentes de BarrioYa</strong>.<br><br>' +
+      'Envíame tu <strong>ubicación 📍</strong> para mostrarte qué tiendas, comidas, paseadores o técnicos tienes a menos de 2 km, ' +
+      'o pregúntame directo (ej: <em>"¿Dónde compro leche cerca?"</em> o <em>"3 empanadas y 2 jugos"</em>) 👇',
       'bot',
       true
     );
 
     showQuickReplies([
-      { label: '🛒 Ver comercios', value: 'ver negocios' },
+      { label: '📍 ¿Qué hay cerca de mí?', value: '¿Qué hay cerca de mí?' },
+      { label: '🥛 ¿Dónde compro leche cerca?', value: '¿Dónde compro leche cerca?' },
       { label: '🥟 3 empanadas y 2 jugos', value: 'Quiero 3 empanadas de carne y 2 jugos de lulo' },
       { label: '🐾 Paseador de mascotas', value: 'Necesito un paseador de perro' },
-      { label: '💡 ¿Qué hay barato?', value: '¿Qué hay barato menos de 10000?' },
     ]);
   }
 

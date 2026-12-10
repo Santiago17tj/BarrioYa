@@ -4,10 +4,12 @@ GET /api/catalogo — Devuelve el catálogo completo o filtrado por categoría.
 Reemplaza los datos "mock" estáticos del frontend (menu-page.js).
 """
 
+import math
 from fastapi import APIRouter, Depends, HTTPException, Query
 from auth.dependencies import AuthUser, require_roles
 from models.catalogo import Business, CatalogItem, CatalogItemCreate, CatalogResponse
 from config.db import supabase_client
+from data.catalogo_seed import DEFAULT_GEO_BY_ID
 
 router = APIRouter(prefix="/api", tags=["Catálogo"])
 
@@ -97,12 +99,17 @@ async def get_catalogo(
                     duration=item.get("duracion")
                 ))
             
+            geo_fb = DEFAULT_GEO_BY_ID.get(b_data["id"], {})
             biz = Business(
                 id=b_data["id"],
                 name=b_data["nombre"],
                 emoji=b_data.get("emoji") or "",
                 category=b_data["categoria"],
-                zone=b_data.get("zona"),
+                zone=b_data.get("zona") or "Bucaramanga",
+                lat=b_data.get("lat") if b_data.get("lat") is not None else geo_fb.get("lat"),
+                lng=b_data.get("lng") if b_data.get("lng") is not None else geo_fb.get("lng"),
+                address=b_data.get("direccion") or geo_fb.get("address"),
+                hours=b_data.get("horario") or geo_fb.get("hours"),
                 items=b_items
             )
             businesses.append(biz)
@@ -114,6 +121,83 @@ async def get_catalogo(
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error en base de datos: {str(e)}")
+
+
+def _haversine_meters(lat1: float, lng1: float, lat2: float, lng2: float) -> int:
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return int(round(2 * r * math.asin(math.sqrt(a))))
+
+
+@router.get(
+    "/catalogo/cerca",
+    summary="Directorio hiperlocal (Páginas Amarillas): negocios cercanos por ubicación GPS",
+    tags=["Catálogo"],
+)
+async def get_catalogo_cerca(
+    lat: float = Query(..., ge=-90, le=90, description="Latitud del usuario"),
+    lng: float = Query(..., ge=-180, le=180, description="Longitud del usuario"),
+    radio_km: float = Query(default=2.0, gt=0.1, le=20.0, description="Radio de cobertura en km"),
+    q: str | None = Query(default=None, description="Búsqueda opcional de producto, servicio o categoría"),
+):
+    """Devuelve negocios ordenados por cercanía real (Haversine) desde la ubicación del usuario."""
+    catalog = await get_catalogo(categoria=None)
+    query_norm = (q or "").strip().lower()
+    radius_m = int(radio_km * 1000)
+
+    ranked = []
+    for biz in catalog.businesses:
+        b_lat = biz.lat
+        b_lng = biz.lng
+        if b_lat is None or b_lng is None:
+            fb = DEFAULT_GEO_BY_ID.get(biz.id, {})
+            b_lat = fb.get("lat", 7.1180)
+            b_lng = fb.get("lng", -73.1140)
+
+        matching_items = []
+        if query_norm:
+            biz_match = query_norm in biz.name.lower() or query_norm in biz.category.lower()
+            matching_items = [
+                it for it in biz.items
+                if query_norm in it.name.lower() or (it.provider and query_norm in it.provider.lower())
+            ]
+            if not biz_match and not matching_items:
+                continue
+
+        dist_m = _haversine_meters(lat, lng, b_lat, b_lng)
+        dist_label = f"{dist_m} m" if dist_m < 1000 else f"{dist_m / 1000:.1f} km"
+        eta_min = max(5, min(40, int(round(dist_m / 120)) + 5))
+
+        ranked.append({
+            "id": biz.id,
+            "name": biz.name,
+            "emoji": biz.emoji,
+            "category": biz.category,
+            "zone": biz.zone,
+            "address": biz.address,
+            "hours": biz.hours,
+            "lat": b_lat,
+            "lng": b_lng,
+            "distance_m": dist_m,
+            "distance_label": dist_label,
+            "eta_min": eta_min,
+            "within_radius": dist_m <= radius_m,
+            "matching_items": [it.model_dump() for it in matching_items[:4]],
+            "total_items": len(biz.items),
+        })
+
+    ranked.sort(key=lambda x: x["distance_m"])
+    return {
+        "origin": {"lat": lat, "lng": lng},
+        "radio_km": radio_km,
+        "query": q,
+        "total": len(ranked),
+        "within_radius_count": sum(1 for r in ranked if r["within_radius"]),
+        "businesses": ranked,
+    }
 
 
 @router.post(
