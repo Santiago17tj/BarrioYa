@@ -506,3 +506,97 @@ def test_catalogo_items_crud_rbac(client, monkeypatch):
     assert client.delete(f"/api/catalogo/items/{tienda_id}", headers=com_hdr).status_code == 403
     assert client.delete(f"/api/catalogo/items/{created_id}", headers=com_hdr).status_code == 200
 
+
+def test_whatsapp_bot_reply_engine(client, monkeypatch):
+    from services import whatsapp as wa_service
+
+    monkeypatch.setattr(wa_service, "supabase_client", None)
+    monkeypatch.setattr(wa_service, "SUPABASE_AVAILABLE", False)
+    wa_service._sessions.clear()
+
+    # 1. Greeting shows available businesses
+    r_hello = wa_service.build_bot_reply("Hola", sender_name="Isabel")
+    assert "Panadería Don José" in r_hello
+    assert "Mascotas" in r_hello
+
+    # 2. Direct single-sentence NLP order (no business selection needed!) + inline address
+    sid = "test-user-573001112233"
+    t1 = client.post(
+        "/api/bot/chat",
+        json={
+            "session_id": sid,
+            "message": "Quiero 3 empanadas de carne y 2 jugos de lulo para Calle 45 #28-30 Cabecera",
+            "sender_name": "Isabel",
+        },
+    )
+    assert t1.status_code == 200
+    d1 = t1.json()
+    assert d1["cart"]["business_id"] == "panaderia"
+    assert d1["cart"]["count"] == 5
+    assert d1["cart"]["subtotal"] == 11000
+    assert d1["cart"]["delivery_fee"] == 2500
+    assert d1["cart"]["total"] == 13500
+    assert "Calle 45 #28-30" in d1["reply"]
+
+    # 3. Remove one item naturally mid-conversation
+    t2 = client.post("/api/bot/chat", json={"session_id": sid, "message": "quita el jugo"})
+    assert t2.status_code == 200
+    d2 = t2.json()
+    assert d2["cart"]["count"] == 3
+    assert d2["cart"]["subtotal"] == 6000
+
+    # 4. Confirm -> jumps straight to payment since inline address was detected!
+    t3 = client.post("/api/bot/chat", json={"session_id": sid, "message": "confirmar"})
+    assert t3.status_code == 200
+    assert t3.json()["state"] == "SELECT_PAYMENT"
+
+    # 5. Select payment -> returns order_card
+    t4 = client.post("/api/bot/chat", json={"session_id": sid, "message": "pay:nequi"})
+    assert t4.status_code == 200
+    d4 = t4.json()
+    assert d4["state"] == "CONFIRM_ORDER"
+    assert d4["order_card"]["total"] == 8500
+    expected_id = d4["order_card"]["pedido"]
+
+    # 6. Final confirmation -> persists real order in backend + queryable via tracking endpoint and chat
+    t5 = client.post("/api/bot/chat", json={"session_id": sid, "message": "si confirmar"})
+    assert t5.status_code == 200
+    d5 = t5.json()
+    assert d5["state"] == "COMPLETED"
+    assert d5["confirmed_order"]["order_id"] == expected_id
+
+    r_track = client.get(f"/api/pedidos/{expected_id}/estado")
+    assert r_track.status_code == 200
+    assert r_track.json()["total"] == 8500
+
+    # 7. Ask "mi pedido" -> looks up last order automatically
+    t6 = client.post("/api/bot/chat", json={"session_id": sid, "message": "donde va mi pedido"})
+    assert t6.status_code == 200
+    assert expected_id in t6.json()["reply"]
+
+    # 8. Budget query
+    t7 = client.post("/api/bot/chat", json={"session_id": "budget-user", "message": "que tienen barato menos de 5000"})
+    assert t7.status_code == 200
+    assert "Pan de bono" in t7.json()["reply"]
+
+    # 9. Meta location pin extraction
+    loc_payload = {
+        "entry": [{
+            "changes": [{
+                "value": {
+                    "messages": [{
+                        "from": "573001112233",
+                        "type": "location",
+                        "location": {"latitude": 7.119, "longitude": -73.112, "name": "Parque San Pío"},
+                    }],
+                    "contacts": [{"profile": {"name": "Isabel"}}],
+                }
+            }]
+        }]
+    }
+    extracted = wa_service.extract_message_data(loc_payload)
+    assert extracted["message_text"] == "Parque San Pío"
+    assert extracted["location"]["lat"] == 7.119
+
+
+

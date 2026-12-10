@@ -21,6 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const lookupError = document.getElementById('orderLookupError');
 
   let activeOrderId = null;
+  let lastKnownEstado = 'recibido';
   let pollTimer = null;
   let mapController = null;
 
@@ -192,6 +193,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function applyOrderStatusUI(estado, orderId, businessName) {
     const norm = STATUS_META[estado] ? estado : 'recibido';
+    lastKnownEstado = norm;
     const meta = STATUS_META[norm];
 
     if (trackingOrderIdEl) {
@@ -481,13 +483,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const localOrder = getLocalOrder();
     const initialId = getOrderIdFromUrl() || (localOrder && localOrder.id) || null;
     renderOrderSummary();
-    mapController = await initMap(localOrder?.shop || '', localOrder?.address || '');
 
     if (initialId) {
       applyOrderStatusUI('recibido', initialId, localOrder?.shop || '');
       startTracking(initialId);
     } else {
       applyOrderStatusUI('recibido', null, '');
+    }
+
+    // Inicializar mapa en paralelo sin bloquear el estado real del pedido
+    mapController = await initMap(localOrder?.shop || '', localOrder?.address || '');
+    if (mapController) {
+      mapController.setStatus(lastKnownEstado);
     }
   })();
 });

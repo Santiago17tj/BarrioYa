@@ -8,12 +8,50 @@ import hmac
 import hashlib
 import logging
 from fastapi import APIRouter, Query, Request, HTTPException
+from pydantic import BaseModel, Field
 from config.settings import DEBUG, WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET
-from services.whatsapp import extract_message_data, process_incoming_message
+from services.whatsapp import (
+    extract_message_data,
+    handle_bot_turn,
+    process_incoming_message,
+    reset_session,
+)
 
 logger = logging.getLogger("barrioya.webhook")
 
 router = APIRouter(prefix="/api/webhook", tags=["WhatsApp Webhook"])
+bot_router = APIRouter(prefix="/api/bot", tags=["Bot Conversacional"])
+
+
+class BotChatRequest(BaseModel):
+    session_id: str = Field(min_length=3, max_length=80)
+    message: str = Field(min_length=1, max_length=500)
+    sender_name: str = Field(default="Vecino", max_length=80)
+
+
+class BotResetRequest(BaseModel):
+    session_id: str = Field(min_length=3, max_length=80)
+
+
+@bot_router.post(
+    "/chat",
+    summary="Chat conversacional con el motor real del bot BarrioYa",
+)
+async def bot_chat(payload: BotChatRequest):
+    return await handle_bot_turn(
+        session_id=payload.session_id,
+        message_text=payload.message,
+        sender_name=payload.sender_name,
+    )
+
+
+@bot_router.post(
+    "/reset",
+    summary="Reinicia la sesión conversacional del bot",
+)
+async def bot_reset(payload: BotResetRequest):
+    reset_session(payload.session_id)
+    return {"ok": True}
 
 
 def _verify_signature(raw_body: bytes, signature_header: str) -> bool:

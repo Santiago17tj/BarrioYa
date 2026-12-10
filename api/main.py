@@ -38,7 +38,7 @@ from config.settings import (
 )
 from routes.catalogo import router as catalogo_router
 from routes.pedidos import router as pedidos_router
-from routes.whatsapp import router as whatsapp_router
+from routes.whatsapp import router as whatsapp_router, bot_router
 from routes.auth import router as auth_router
 from routes.analytics import router as analytics_router
 
@@ -81,6 +81,7 @@ app.add_middleware(
 app.include_router(catalogo_router)
 app.include_router(pedidos_router)
 app.include_router(whatsapp_router)
+app.include_router(bot_router)
 app.include_router(auth_router)
 app.include_router(analytics_router)
 

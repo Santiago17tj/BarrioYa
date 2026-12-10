@@ -53,6 +53,10 @@ WHATSAPP_APP_SECRET: str = os.getenv("WHATSAPP_APP_SECRET", "")
 # ═══════════════════════════════════════════
 WHATSAPP_VERIFY_TOKEN: str = os.getenv("WHATSAPP_VERIFY_TOKEN", "REDACTADO_verify_tok")
 WHATSAPP_API_TOKEN: str = os.getenv("WHATSAPP_API_TOKEN", "")
+WHATSAPP_PHONE_NUMBER_ID: str = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
+PUBLIC_SITE_URL: str = os.getenv("PUBLIC_SITE_URL", "https://barrioya-theta.vercel.app").rstrip("/")
+GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 
 # ═══════════════════════════════════════════

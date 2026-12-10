@@ -1,42 +1,157 @@
 """
-BarrioYa — Servicio: WhatsApp Cloud API
-Lógica de procesamiento de mensajes entrantes de WhatsApp.
-En una fase futura, aquí se integrará el LLM para entender
-pedidos en lenguaje natural.
+BarrioYa — Motor Conversacional Omnicanal de WhatsApp (Core Engine)
+══════════════════════════════════════════════════════════════════════
+Alimenta simultáneamente:
+  1. WhatsApp Cloud API de Meta (POST /api/webhook/whatsapp)
+     - Botones interactivos nativos (<=3 opciones) y Listas interactivas (>3)
+     - Recibo de lectura (doble chulo azul) y soporte de ubicación GPS
+  2. Asistente Web interactivo (POST /api/bot/chat)
+
+Capacidades:
+  - Catálogo vivo desde Supabase (fallback a CATALOG seed)
+  - NLP en español colombiano: pedido directo en 1 frase sin elegir comercio
+    previo, sinónimos/plurales, números en texto ("dos", "media docena"),
+    modificar/quitar ítems, consultas de presupuesto ("barato", "menos de 10000")
+  - Flujo completo con sesiones: carrito → dirección → método de pago →
+    confirmación y creación REAL del pedido en Supabase / orders_store
+  - Seguimiento en vivo por código BY-XXXXXXXX o "mi pedido"
+  - IA opcional con Gemini (si GEMINI_API_KEY está configurado) para consultas
+    abiertas y recomendaciones grounded en el catálogo real.
 """
 
+from __future__ import annotations
+
 import logging
+import re
+import time
+import unicodedata
+from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+
+from config.db import SUPABASE_AVAILABLE, supabase_client
+from config.settings import (
+    DELIVERY_FEE,
+    GEMINI_API_KEY,
+    GEMINI_MODEL,
+    PUBLIC_SITE_URL,
+    WHATSAPP_API_TOKEN,
+    WHATSAPP_PHONE_NUMBER_ID,
+)
+from data.catalogo_seed import CATALOG
 
 logger = logging.getLogger("barrioya.whatsapp")
 
+META_GRAPH_VERSION = "v21.0"
+SESSION_TTL_SECONDS = 60 * 60 * 4  # 4 horas
+
+# Sesiones conversacionales por sender/session_id
+_sessions: dict[str, dict[str, Any]] = {}
+
+SPANISH_NUMS: dict[str, int] = {
+    "un": 1, "una": 1, "uno": 1,
+    "dos": 2, "par": 2,
+    "tres": 3,
+    "cuatro": 4,
+    "cinco": 5,
+    "seis": 6,
+    "siete": 7,
+    "ocho": 8,
+    "nueve": 9,
+    "diez": 10,
+    "once": 11,
+    "doce": 12,
+    "docena": 12,
+}
+
+PAYMENT_LABELS: dict[str, str] = {
+    "nequi": "📱 Nequi",
+    "daviplata": "💚 Daviplata",
+    "efectivo": "💵 Efectivo (contra entrega)",
+    "bancolombia": "🏦 Bancolombia",
+}
+
+CATEGORY_KEYWORDS: dict[str, list[str]] = {
+    "panaderia": ["panaderia", "pan", "pandebono", "pan de bono", "empanada", "bunuelo", "arepa", "almojabana", "jugo", "cafe", "desayuno"],
+    "restaurante": ["restaurante", "sazon", "almuerzo", "bandeja", "paisa", "arroz con pollo", "sancocho", "hamburguesa", "limonada", "ceviche", "comida"],
+    "tienda": ["tienda", "carmen", "leche", "pan tajado", "huevo", "arroz", "gaseosa", "aceite", "abarrotes", "mercado"],
+    "mascotas": ["mascota", "perro", "paseo", "paseador", "bano canino", "cuidado diurno", "entrenamiento"],
+    "mandados": ["mandado", "recibo", "paquete", "diligencia", "vuelta", "recogida", "mensajeria"],
+    "tecnicos": ["tecnico", "plomer", "electric", "tutor", "reparacion", "arreglo", "clase"],
+}
+
+STOPWORDS = {
+    "de", "del", "la", "el", "los", "las", "con", "sin", "para", "por", "en",
+    "quiero", "dame", "mandame", "enviame", "necesito", "pedir", "porfa",
+    "por favor", "hola", "buenas", "buenos", "dias", "tardes", "noches",
+    "me", "regalas", "traeme", "agregar", "agrega", "mas", "otro", "otra",
+}
+
+
+def _norm(text: str) -> str:
+    nfkd = unicodedata.normalize("NFKD", text or "")
+    return "".join(c for c in nfkd if not unicodedata.combining(c)).lower().strip()
+
+
+def _stem(word: str) -> str:
+    """Stemming ligero para plurales en español (empanadas -> empanada, panes -> pan)."""
+    w = _norm(word)
+    if len(w) <= 3:
+        return w
+    if w.endswith("es") and len(w) > 4:
+        return w[:-2]
+    if w.endswith("s") and not w.endswith("ss"):
+        return w[:-1]
+    return w
+
+
+def _fmt_cop(amount: int) -> str:
+    return f"${int(amount):,}".replace(",", ".")
+
+
+def _is_service(item: dict) -> bool:
+    t = _norm(str(item.get("type") or item.get("tipo") or "product"))
+    return t in ("service", "servicio")
+
+
+def _calc_delivery(cart: list[dict]) -> int:
+    if not cart:
+        return 0
+    return DELIVERY_FEE if any(not _is_service(it) for it in cart) else 0
+
+
+def _get_session(session_id: str) -> dict[str, Any]:
+    now = time.time()
+    # Limpiar sesiones vencidas si hay muchas
+    if len(_sessions) > 500:
+        expired = [k for k, v in _sessions.items() if now - v.get("updated_at", 0) > SESSION_TTL_SECONDS]
+        for k in expired:
+            _sessions.pop(k, None)
+
+    sess = _sessions.get(session_id)
+    if not sess or (now - sess.get("updated_at", 0) > SESSION_TTL_SECONDS):
+        sess = {
+            "state": "WELCOME",
+            "business": None,
+            "cart": [],
+            "address": "",
+            "payment_method": "",
+            "pending_order_id": None,
+            "last_order_id": None,
+            "updated_at": now,
+        }
+        _sessions[session_id] = sess
+    sess["updated_at"] = now
+    return sess
+
+
+def reset_session(session_id: str) -> None:
+    _sessions.pop(session_id, None)
+
 
 def extract_message_data(payload: dict) -> dict | None:
-    """
-    Extrae los datos relevantes del webhook de WhatsApp Cloud API.
-
-    Estructura esperada del payload de Meta:
-    {
-      "object": "whatsapp_business_account",
-      "entry": [{
-        "changes": [{
-          "value": {
-            "messages": [{
-              "from": "573001234567",
-              "type": "text",
-              "text": { "body": "Hola, quiero un pan de bono" }
-            }],
-            "contacts": [{
-              "profile": { "name": "Juan Pérez" }
-            }]
-          }
-        }]
-      }]
-    }
-
-    Returns:
-        dict con sender, message_text, message_type, sender_name
-        None si el payload no contiene un mensaje válido
-    """
+    """Extrae sender, sender_name, message_text, message_type y location del payload de Meta."""
     try:
         entry = payload.get("entry", [])
         if not entry:
@@ -53,29 +168,40 @@ def extract_message_data(payload: dict) -> dict | None:
 
         message = messages[0]
         contacts = value.get("contacts", [])
-        sender_name = "Desconocido"
+        sender_name = "Vecino"
         if contacts:
-            sender_name = contacts[0].get("profile", {}).get("name", "Desconocido")
+            sender_name = contacts[0].get("profile", {}).get("name", "Vecino")
 
-        # Extraer texto del mensaje según su tipo
         message_type = message.get("type", "unknown")
         message_text = ""
+        location_info = None
 
         if message_type == "text":
             message_text = message.get("text", {}).get("body", "")
         elif message_type == "interactive":
-            # Botones o listas interactivas
             interactive = message.get("interactive", {})
             if "button_reply" in interactive:
-                message_text = interactive["button_reply"].get("title", "")
+                br = interactive["button_reply"]
+                message_text = br.get("id") or br.get("title", "")
             elif "list_reply" in interactive:
-                message_text = interactive["list_reply"].get("title", "")
+                lr = interactive["list_reply"]
+                message_text = lr.get("id") or lr.get("title", "")
+        elif message_type == "location":
+            loc = message.get("location", {})
+            lat = loc.get("latitude")
+            lng = loc.get("longitude")
+            loc_name = loc.get("name") or loc.get("address") or ""
+            location_info = {"lat": lat, "lng": lng, "label": loc_name}
+            if loc_name:
+                message_text = loc_name
+            elif lat is not None and lng is not None:
+                message_text = f"Ubicación GPS ({lat:.5f}, {lng:.5f}), Bucaramanga"
+            else:
+                message_text = "[Ubicación recibida]"
         elif message_type == "image":
             message_text = "[Imagen recibida]"
         elif message_type == "audio":
             message_text = "[Audio recibido]"
-        elif message_type == "location":
-            message_text = "[Ubicación recibida]"
 
         return {
             "sender": message.get("from", ""),
@@ -84,6 +210,7 @@ def extract_message_data(payload: dict) -> dict | None:
             "message_type": message_type,
             "message_id": message.get("id", ""),
             "timestamp": message.get("timestamp", ""),
+            "location": location_info,
         }
 
     except (IndexError, KeyError, TypeError) as e:
@@ -91,47 +218,998 @@ def extract_message_data(payload: dict) -> dict | None:
         return None
 
 
-async def process_incoming_message(message_data: dict) -> None:
-    """
-    Procesa un mensaje entrante de WhatsApp.
+def _load_businesses() -> list[dict]:
+    """Obtiene comercios y sus ítems desde Supabase o CATALOG seed."""
+    if supabase_client and SUPABASE_AVAILABLE:
+        try:
+            biz_rows = supabase_client.table("comercios").select("id, nombre, emoji, categoria, zona").execute().data or []
+            if biz_rows:
+                ids = [b["id"] for b in biz_rows]
+                item_rows = (
+                    supabase_client.table("catalogo")
+                    .select("id, id_comercio, nombre_item, precio, emoji, tipo, proveedor, zona, duracion")
+                    .in_("id_comercio", ids)
+                    .execute()
+                    .data
+                    or []
+                )
+                result = []
+                for b in biz_rows:
+                    items = [
+                        {
+                            "id": str(it.get("id")) if it.get("id") is not None else None,
+                            "name": it["nombre_item"],
+                            "price": int(it["precio"]),
+                            "emoji": it.get("emoji") or "🛍️",
+                            "type": "service" if _norm(it.get("tipo") or "") in ("servicio", "service") else "product",
+                            "provider": it.get("proveedor"),
+                            "zone": it.get("zona"),
+                            "duration": it.get("duracion"),
+                        }
+                        for it in item_rows
+                        if it.get("id_comercio") == b["id"]
+                    ]
+                    result.append(
+                        {
+                            "id": b["id"],
+                            "name": b["nombre"],
+                            "emoji": b.get("emoji") or "🏪",
+                            "category": b.get("categoria") or "",
+                            "zone": b.get("zona") or "Bucaramanga",
+                            "items": items,
+                        }
+                    )
+                return result
+        except Exception as e:
+            logger.warning("Fallback CATALOG en WhatsApp service: %s", e)
 
-    Por ahora solo hace logging. En una fase futura:
-    1. Analizará el mensaje con un LLM (GPT / Gemini / local)
-    2. Determinará la intención (pedir, consultar catálogo, tracking)
-    3. Generará una respuesta contextual
-    4. Enviará la respuesta vía WhatsApp Cloud API
+    return [
+        {
+            "id": b.id,
+            "name": b.name,
+            "emoji": b.emoji,
+            "category": b.category,
+            "zone": b.zone,
+            "items": [
+                {
+                    "id": it.id,
+                    "name": it.name,
+                    "price": int(it.price),
+                    "emoji": it.emoji,
+                    "type": "service" if _norm(it.type) in ("servicio", "service") else "product",
+                    "provider": it.provider,
+                    "zone": it.zone,
+                    "duration": it.duration,
+                }
+                for it in b.items
+            ],
+        }
+        for b in CATALOG
+    ]
 
-    Args:
-        message_data: dict con sender, message_text, message_type, sender_name
-    """
-    logger.info(
-        "💬 WhatsApp entrante | De: %s (%s) | Tipo: %s | Mensaje: '%s'",
-        message_data["sender"],
-        message_data["sender_name"],
-        message_data["message_type"],
-        message_data["message_text"][:100],  # Truncar para el log
+
+def _lookup_order_status(order_id: str) -> dict | None:
+    """Consulta estado real del pedido en Supabase o fallback orders_store."""
+    if supabase_client and SUPABASE_AVAILABLE:
+        try:
+            res = (
+                supabase_client.table("pedidos")
+                .select("id, id_comercio, total, estado")
+                .eq("id", order_id)
+                .limit(1)
+                .execute()
+            )
+            if res.data:
+                return res.data[0]
+        except Exception as e:
+            logger.error("Error consultando pedido %s desde WhatsApp: %s", order_id, e)
+
+    try:
+        from routes.pedidos import orders_store
+
+        for o in orders_store:
+            if o.get("order_id") == order_id or o.get("id") == order_id:
+                raw_estado = o.get("estado") or o.get("internal_status") or "recibido"
+                return {
+                    "id": order_id,
+                    "id_comercio": o.get("business") or o.get("id_comercio") or "",
+                    "total": o.get("total") or 0,
+                    "estado": "recibido" if raw_estado == "received" else raw_estado,
+                }
+    except Exception:
+        pass
+    return None
+
+
+def _persist_bot_order(
+    order_id: str,
+    business: dict,
+    cart: list[dict],
+    address: str,
+    payment_method: str,
+    sender: str,
+    sender_name: str,
+) -> dict:
+    """Guarda el pedido real en Supabase (o orders_store fallback) preservando integridad."""
+    subtotal = sum(int(it["price"]) * int(it["qty"]) for it in cart)
+    delivery_fee = _calc_delivery(cart)
+    total = subtotal + delivery_fee
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    customer = {
+        "name": sender_name or "Cliente WhatsApp",
+        "phone": sender if sender and not sender.startswith("web-") else "",
+        "email": "",
+        "payment_method": payment_method or "efectivo",
+        "address": address,
+    }
+
+    saved_db = False
+    if supabase_client and SUPABASE_AVAILABLE:
+        try:
+            supabase_client.table("pedidos").insert({
+                "id": order_id,
+                "id_comercio": business["id"],
+                "subtotal": subtotal,
+                "costo_envio": delivery_fee,
+                "total": total,
+                "estado": "recibido",
+                "datos_cliente": customer,
+            }).execute()
+            supabase_client.table("pedido_items").insert([
+                {
+                    "id_pedido": order_id,
+                    "nombre_item": it["name"],
+                    "cantidad": int(it["qty"]),
+                    "subtotal": int(it["price"]) * int(it["qty"]),
+                }
+                for it in cart
+            ]).execute()
+            saved_db = True
+        except Exception as e:
+            logger.error("❌ Error guardando pedido bot en Supabase: %s", e)
+
+    if not saved_db:
+        from routes.pedidos import orders_store
+
+        orders_store.append({
+            "order_id": order_id,
+            "id": order_id,
+            "id_comercio": business["id"],
+            "business": business["name"],
+            "items": [
+                {
+                    "name": it["name"],
+                    "emoji": it.get("emoji") or "🛍️",
+                    "type": "service" if _is_service(it) else "product",
+                    "quantity": int(it["qty"]),
+                    "unit_price": int(it["price"]),
+                    "total": int(it["price"]) * int(it["qty"]),
+                }
+                for it in cart
+            ],
+            "subtotal": subtotal,
+            "delivery_fee": delivery_fee,
+            "total": total,
+            "estado": "recibido",
+            "internal_status": "received",
+            "received_at": now_iso,
+            "created_at": now_iso,
+            "customer": customer,
+        })
+
+    logger.info("🤖📦 Pedido creado por bot: %s | %s | Total %s", order_id, business["name"], _fmt_cop(total))
+    return {
+        "order_id": order_id,
+        "business": business["name"],
+        "id_comercio": business["id"],
+        "items": [
+            {"name": it["name"], "quantity": int(it["qty"]), "price": int(it["price"])}
+            for it in cart
+        ],
+        "subtotal": subtotal,
+        "delivery_fee": delivery_fee,
+        "total": total,
+        "address": address,
+        "payment_method": payment_method or "efectivo",
+        "created_at": now_iso,
+    }
+
+
+def _extract_qty(segment: str) -> int:
+    clean = _norm(segment)
+    if "media docena" in clean:
+        return 6
+    m = re.search(r"\b(\d{1,2})\b", clean)
+    if m:
+        return max(1, min(int(m.group(1)), 20))
+    for word, num in SPANISH_NUMS.items():
+        if re.search(rf"\b{word}\b", clean):
+            return num
+    return 1
+
+
+def _score_item(segment_clean: str, item: dict) -> int:
+    """Puntúa coincidencia entre un segmento de texto y un ítem del catálogo."""
+    item_clean = _norm(item["name"])
+    item_compact = item_clean.replace(" ", "")
+    seg_compact = segment_clean.replace(" ", "")
+
+    if item_clean in segment_clean or (len(item_compact) >= 6 and item_compact in seg_compact):
+        return 20
+
+    seg_tokens = [_stem(t) for t in re.findall(r"[a-z0-9]+", segment_clean) if t not in STOPWORDS]
+    item_tokens = [_stem(t) for t in re.findall(r"[a-z0-9]+", item_clean) if t not in STOPWORDS and len(t) > 2]
+    if not item_tokens or not seg_tokens:
+        return 0
+
+    hits = 0
+    for it_tok in item_tokens:
+        if it_tok in seg_tokens or any(len(it_tok) >= 4 and (it_tok in st or st in it_tok) for st in seg_tokens if len(st) >= 4):
+            hits += 1
+
+    if hits == 0:
+        return 0
+    # Bonus si coinciden todas las palabras clave del ítem
+    return hits * 4 + (5 if hits == len(item_tokens) else 0)
+
+
+def _extract_items_from_text(text: str, candidate_items: list[dict]) -> list[tuple[dict, int]]:
+    """Extrae pares (item, qty) de una frase en español natural."""
+    segments = [
+        _norm(s)
+        for s in re.split(r",|\by\b|\+|\btambien\b|\bademas\b", text, flags=re.IGNORECASE)
+        if _norm(s)
+    ]
+    found: list[tuple[dict, int]] = []
+    for seg in segments:
+        best_item = None
+        best_score = 0
+        for item in candidate_items:
+            sc = _score_item(seg, item)
+            if sc > best_score:
+                best_score = sc
+                best_item = item
+        if best_item and best_score >= 4:
+            qty = 1 if _is_service(best_item) else _extract_qty(seg)
+            found.append((best_item, qty))
+    return found
+
+
+def _extract_inline_address(raw_text: str) -> str:
+    """Detecta una dirección colombiana incrustada (ej. 'para Calle 45 #28-30 Cabecera')."""
+    m = re.search(
+        r"\b((?:calle|cll|cl|carrera|cra|kr|k|avenida|av|diagonal|diag|transversal|tv)\s+\d+[a-z]?(?:\s*#?\s*\d+[a-z]?(?:-\d+)?)?[^,\n]*(?:,\s*[^,\n]+)?)",
+        raw_text,
+        flags=re.IGNORECASE,
+    )
+    return m.group(1).strip() if m else ""
+
+
+def _match_business(text: str, businesses: list[dict]) -> dict | None:
+    clean = _norm(text)
+    if clean.startswith("biz:"):
+        target_id = clean.split(":", 1)[1]
+        return next((b for b in businesses if _norm(b["id"]) == target_id), None)
+
+    for b in businesses:
+        if _norm(b["id"]) == clean or _norm(b["name"]) == clean:
+            return b
+    for b in businesses:
+        if _norm(b["id"]) in clean or _norm(b["name"]) in clean:
+            return b
+    for bid, kws in CATEGORY_KEYWORDS.items():
+        if any(k in clean for k in kws):
+            match = next((b for b in businesses if _norm(b["id"]) == bid), None)
+            if match:
+                return match
+    return None
+
+
+def _match_items_across_catalog(text: str, businesses: list[dict]) -> tuple[dict | None, list[tuple[dict, int]]]:
+    """Si el usuario pide productos directo sin elegir negocio, detecta el negocio con más coincidencias."""
+    best_biz = None
+    best_matches: list[tuple[dict, int]] = []
+    for b in businesses:
+        matches = _extract_items_from_text(text, b["items"])
+        if len(matches) > len(best_matches):
+            best_biz = b
+            best_matches = matches
+    return best_biz, best_matches
+
+
+def _cart_text(business: dict, cart: list[dict]) -> str:
+    subtotal = sum(int(i["price"]) * int(i["qty"]) for i in cart)
+    fee = _calc_delivery(cart)
+    total = subtotal + fee
+    lines = [f"🛒 *Tu carrito en {business['name']}:*"]
+    for i in cart:
+        lines.append(f"• {i['emoji']} {i['qty']}x {i['name']} — {_fmt_cop(int(i['price']) * int(i['qty']))}")
+    lines.append(f"\nSubtotal: *{_fmt_cop(subtotal)}*")
+    lines.append(f"Envío: *{_fmt_cop(fee) if fee > 0 else 'Sin costo'}*")
+    lines.append(f"*Total: {_fmt_cop(total)}*")
+    return "\n".join(lines)
+
+
+def _session_cart_payload(sess: dict) -> dict:
+    cart = sess.get("cart") or []
+    subtotal = sum(int(i["price"]) * int(i["qty"]) for i in cart)
+    fee = _calc_delivery(cart)
+    return {
+        "business": sess["business"]["name"] if sess.get("business") else "",
+        "business_id": sess["business"]["id"] if sess.get("business") else "",
+        "items": [
+            {
+                "name": i["name"],
+                "emoji": i.get("emoji") or "🛍️",
+                "qty": int(i["qty"]),
+                "price": int(i["price"]),
+                "type": i.get("type") or "product",
+            }
+            for i in cart
+        ],
+        "count": sum(int(i["qty"]) for i in cart),
+        "subtotal": subtotal,
+        "delivery_fee": fee,
+        "total": subtotal + fee,
+    }
+
+
+def _merge_items_into_cart(cart: list[dict], new_items: list[tuple[dict, int]]) -> list[dict]:
+    added: list[dict] = []
+    for item, qty in new_items:
+        safe_qty = 1 if _is_service(item) else max(1, min(qty, 20))
+        existing = next((c for c in cart if c["name"] == item["name"]), None)
+        if existing:
+            existing["qty"] = 1 if _is_service(item) else min(existing["qty"] + safe_qty, 20)
+        else:
+            cart.append({**item, "qty": safe_qty})
+        added.append({**item, "qty": safe_qty})
+    return added
+
+
+async def _try_gemini_recommendation(user_text: str, businesses: list[dict]) -> str | None:
+    """Usa Gemini solo para preguntas abiertas/recomendaciones cuando GEMINI_API_KEY está configurado."""
+    if not GEMINI_API_KEY:
+        return None
+    catalog_lines = []
+    for b in businesses:
+        items_str = ", ".join(f"{it['name']} ({_fmt_cop(it['price'])})" for it in b["items"][:8])
+        catalog_lines.append(f"- {b['name']}: {items_str}")
+    prompt = (
+        "Eres el asistente virtual de BarrioYa en Bucaramanga, Colombia. "
+        "Responde en máximo 4 líneas, tono amigable y cercano, usando SOLO productos reales de este catálogo:\n"
+        + "\n".join(catalog_lines)
+        + f"\n\nMensaje del usuario: {user_text}\n"
+        "Recomienda 2 o 3 opciones concretas con su precio e invítalo a escribir qué desea pedir."
+    )
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            r = await client.post(
+                url,
+                json={"contents": [{"parts": [{"text": prompt}]}]},
+            )
+            if r.status_code == 200:
+                data = r.json()
+                parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                if parts and parts[0].get("text"):
+                    return parts[0]["text"].strip()
+    except Exception as e:
+        logger.warning("Gemini fallback omitido: %s", e)
+    return None
+
+
+def _reply(
+    text: str,
+    sess: dict,
+    *,
+    quick_replies: list[dict[str, str]] | None = None,
+    menu_items: list[dict] | None = None,
+    order_card: dict | None = None,
+    confirmed_order: dict | None = None,
+    list_title: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "reply": text,
+        "state": sess["state"],
+        "quick_replies": quick_replies or [],
+        "menu_items": menu_items or [],
+        "order_card": order_card,
+        "confirmed_order": confirmed_order,
+        "list_title": list_title,
+        "cart": _session_cart_payload(sess),
+    }
+
+
+def _menu_response(business: dict, sess: dict, intro: str | None = None) -> dict[str, Any]:
+    lines = [intro or f"¡Listo! {business['emoji']} Aquí tienes el menú de *{business['name']}*:"]
+    for it in business["items"][:8]:
+        lines.append(f"• {it['emoji']} *{it['name']}* — {_fmt_cop(it['price'])}")
+    lines.append('\n✍️ Escribe lo que deseas pedir (ej: *"2 pan de bono y 1 jugo"*) o toca un producto:')
+    qrs = [{"label": f"{it['emoji']} {it['name']}", "value": it["name"]} for it in business["items"][:4]]
+    qrs.append({"label": "🏪 Otros negocios", "value": "ver negocios"})
+    return _reply(
+        "\n".join(lines),
+        sess,
+        quick_replies=qrs,
+        menu_items=business["items"],
+        list_title=business["name"][:24],
     )
 
-    # ═══════════════════════════════════════════
-    # 🤖 FUTURO: Integración con LLM
-    # ═══════════════════════════════════════════
-    #
-    # from services.llm import analyze_intent
-    #
-    # intent = await analyze_intent(message_data["message_text"])
-    #
-    # if intent.type == "order":
-    #     # Crear pedido automáticamente
-    #     order = await create_order_from_intent(intent)
-    #     await send_whatsapp_message(
-    #         to=message_data["sender"],
-    #         text=f"✅ Pedido #{order.id} creado. Total: ${order.total:,}"
-    #     )
-    # elif intent.type == "catalog_query":
-    #     # Buscar en el catálogo
-    #     results = search_catalog(intent.query)
-    #     await send_whatsapp_message(...)
-    # elif intent.type == "tracking":
-    #     # Consultar estado del pedido
-    #     ...
-    # ═══════════════════════════════════════════
+
+async def handle_bot_turn(
+    session_id: str,
+    message_text: str,
+    sender_name: str = "Vecino",
+) -> dict[str, Any]:
+    """
+    Procesa un turno conversacional completo (usado por /api/bot/chat y /api/webhook/whatsapp).
+    Devuelve texto, botones rápidos, ítems interactivos, tarjeta de resumen y pedido creado.
+    """
+    raw = (message_text or "").strip()
+    clean = _norm(raw)
+    sess = _get_session(session_id)
+    businesses = _load_businesses()
+
+    # ── 0. Comandos globales en cualquier estado ──
+    if clean in ("reiniciar", "reset", "nuevo pedido", "empezar de nuevo"):
+        last_id = sess.get("last_order_id")
+        reset_session(session_id)
+        sess = _get_session(session_id)
+        sess["last_order_id"] = last_id
+        sess["state"] = "SELECT_BUSINESS"
+        biz_lines = "\n".join(f"• {b['emoji']} *{b['name']}* ({len(b['items'])} opciones)" for b in businesses)
+        return _reply(
+            f"🔄 ¡Listo {sender_name}! Empecemos un pedido nuevo.\n\n{biz_lines}\n\n¿Qué te gustaría pedir hoy?",
+            sess,
+            quick_replies=[{"label": f"{b['emoji']} {b['name']}", "value": f"biz:{b['id']}"} for b in businesses],
+            list_title="Ver comercios",
+        )
+
+    # Consulta directa de estado por código BY-XXXXXXXX
+    order_match = re.search(r"\b(BY-\d{8})\b", raw.upper())
+    if order_match or any(k in clean for k in ("mi pedido", "donde va mi pedido", "estado del pedido", "estado de mi pedido")):
+        target_id = order_match.group(1) if order_match else sess.get("last_order_id")
+        if not target_id:
+            return _reply(
+                "Aún no tengo un código de pedido guardado aquí. Escribe tu código (ej: *BY-12345678*) o inicia un pedido nuevo 😊",
+                sess,
+                quick_replies=[
+                    {"label": "🛒 Pedir domicilio", "value": "ver negocios"},
+                    {"label": "🐾 Mascotas", "value": "biz:mascotas"},
+                ],
+            )
+        order = _lookup_order_status(target_id)
+        if not order:
+            return _reply(
+                f"No encontré el pedido *#{target_id}* 🤔. Verifica el código o consulta en {PUBLIC_SITE_URL}/tracking.html",
+                sess,
+                quick_replies=[{"label": "🛒 Hacer pedido nuevo", "value": "nuevo pedido"}],
+            )
+        estado_map = {
+            "recibido": "🆕 Recibido por el comercio",
+            "preparando": "👨‍🍳 En preparación",
+            "enviado": "🛵 En camino hacia tu dirección",
+            "entregado": "✅ Entregado",
+        }
+        est = estado_map.get(str(order.get("estado", "")).lower(), str(order.get("estado", "recibido")))
+        total = int(order.get("total") or 0)
+        return _reply(
+            f"📦 *Pedido #{target_id}*\n"
+            f"Estado: *{est}*\n"
+            f"Total: *{_fmt_cop(total)} COP*\n"
+            f"Seguimiento en vivo: {PUBLIC_SITE_URL}/tracking.html?order={target_id}",
+            sess,
+            quick_replies=[
+                {"label": "🔄 Nuevo pedido", "value": "nuevo pedido"},
+                {"label": "📋 Ver negocios", "value": "ver negocios"},
+            ],
+        )
+
+    # Consulta por presupuesto ("barato", "menos de 10000", "economico")
+    budget_match = re.search(r"(?:menos de|maximo|hasta|con)\s*\$?\s*(\d{4,6})", clean.replace(".", ""))
+    if budget_match or any(k in clean for k in ("barato", "economico", "que me recomiendas", "que recomiendas", "promo")):
+        max_price = int(budget_match.group(1)) if budget_match else 10000
+        affordable = []
+        for b in businesses:
+            for it in b["items"]:
+                if int(it["price"]) <= max_price:
+                    affordable.append((b, it))
+        affordable.sort(key=lambda x: x[1]["price"])
+        ai_text = await _try_gemini_recommendation(raw, businesses)
+        if ai_text:
+            return _reply(
+                ai_text,
+                sess,
+                quick_replies=[{"label": f"{b['emoji']} {b['name']}", "value": f"biz:{b['id']}"} for b in businesses[:4]],
+            )
+        top = affordable[:6]
+        lines = [f"💡 Opciones económicas (hasta *{_fmt_cop(max_price)}*):"]
+        for b, it in top:
+            lines.append(f"• {it['emoji']} *{it['name']}* ({b['name']}) — {_fmt_cop(it['price'])}")
+        lines.append("\n¿Cuál te provoco? Escríbelo directo y lo armo de una 😉")
+        return _reply(
+            "\n".join(lines),
+            sess,
+            quick_replies=[{"label": f"{it['emoji']} {it['name']}", "value": it["name"]} for _, it in top[:4]],
+        )
+
+    # Ver negocios / cambiar comercio
+    if any(k in clean for k in ("ver negocios", "otros negocios", "cambiar negocio", "ver menu", "comercios", "catalogo")) and sess["state"] != "ENTER_ADDRESS":
+        sess["state"] = "SELECT_BUSINESS"
+        biz_lines = "\n".join(f"• {b['emoji']} *{b['name']}* — {b.get('zone', 'Tu barrio')}" for b in businesses)
+        return _reply(
+            f"🏪 *Comercios y servicios disponibles:*\n{biz_lines}\n\n¿De cuál quieres pedir?",
+            sess,
+            quick_replies=[{"label": f"{b['emoji']} {b['name']}", "value": f"biz:{b['id']}"} for b in businesses],
+            list_title="Elegir comercio",
+        )
+
+    # Quitar un ítem del carrito ("quita las empanadas", "elimina el jugo")
+    if sess["cart"] and any(clean.startswith(p) or f" {p} " in f" {clean} " for p in ("quita", "quitar", "elimina", "eliminar", "saca", "borra")):
+        if "carrito" in clean or "todo" in clean:
+            sess["cart"] = []
+            sess["state"] = "VIEW_MENU" if sess["business"] else "SELECT_BUSINESS"
+            return _reply(
+                "🗑️ Carrito vaciado. ¿Qué deseas pedir ahora?",
+                sess,
+                quick_replies=(
+                    [{"label": f"{it['emoji']} {it['name']}", "value": it["name"]} for it in sess["business"]["items"][:4]]
+                    if sess["business"]
+                    else [{"label": f"{b['emoji']} {b['name']}", "value": f"biz:{b['id']}"} for b in businesses]
+                ),
+            )
+        to_remove = _extract_items_from_text(raw, sess["cart"])
+        if to_remove:
+            names = {it["name"] for it, _ in to_remove}
+            sess["cart"] = [c for c in sess["cart"] if c["name"] not in names]
+            removed_str = ", ".join(names)
+            if not sess["cart"]:
+                sess["state"] = "VIEW_MENU"
+                return _reply(
+                    f"🗑️ Quité *{removed_str}*. Tu carrito quedó vacío — dime qué quieres agregar.",
+                    sess,
+                    quick_replies=[{"label": f"{it['emoji']} {it['name']}", "value": it["name"]} for it in sess["business"]["items"][:4]],
+                )
+            return _reply(
+                f"🗑️ Quité *{removed_str}*.\n\n{_cart_text(sess['business'], sess['cart'])}\n\n¿Confirmamos o agregas algo más?",
+                sess,
+                quick_replies=[
+                    {"label": "✅ Confirmar pedido", "value": "confirmar"},
+                    {"label": "➕ Agregar más", "value": "agregar mas"},
+                    {"label": "🗑️ Vaciar carrito", "value": "vaciar"},
+                ],
+            )
+
+    # ── 1. Estado ENTER_ADDRESS ──
+    if sess["state"] == "ENTER_ADDRESS":
+        if clean in ("cancelar", "volver"):
+            sess["state"] = "ADD_MORE"
+            return _reply(
+                "Listo, volvimos a tu carrito. ¿Qué deseas hacer?",
+                sess,
+                quick_replies=[
+                    {"label": "✅ Confirmar pedido", "value": "confirmar"},
+                    {"label": "➕ Agregar más", "value": "agregar mas"},
+                    {"label": "🗑️ Vaciar carrito", "value": "vaciar"},
+                ],
+            )
+        if len(raw) < 5:
+            return _reply(
+                'La dirección parece muy corta 📍. Escribe dirección y barrio (ej: *"Calle 45 #28-30, Cabecera"*).',
+                sess,
+                quick_replies=[
+                    {"label": "📍 Calle 45 #28-30, Cabecera", "value": "Calle 45 #28-30, Cabecera, Bucaramanga"},
+                    {"label": "📍 Carrera 33 #52-10, Sotomayor", "value": "Carrera 33 #52-10, Sotomayor, Bucaramanga"},
+                ],
+            )
+        sess["address"] = raw
+        sess["state"] = "SELECT_PAYMENT"
+        return _reply(
+            f"📍 Dirección guardada: *{raw}*\n\n💳 ¿Cómo deseas pagar tu pedido?",
+            sess,
+            quick_replies=[
+                {"label": "📱 Nequi", "value": "pay:nequi"},
+                {"label": "💚 Daviplata", "value": "pay:daviplata"},
+                {"label": "💵 Efectivo", "value": "pay:efectivo"},
+                {"label": "🏦 Bancolombia", "value": "pay:bancolombia"},
+            ],
+            list_title="Método de pago",
+        )
+
+    # ── 2. Estado SELECT_PAYMENT ──
+    if sess["state"] == "SELECT_PAYMENT":
+        pay_key = None
+        if clean.startswith("pay:"):
+            pay_key = clean.split(":", 1)[1]
+        elif "nequi" in clean:
+            pay_key = "nequi"
+        elif "daviplata" in clean or "davi" in clean:
+            pay_key = "daviplata"
+        elif "efectivo" in clean or "contra" in clean or "cash" in clean:
+            pay_key = "efectivo"
+        elif "bancolombia" in clean or "transferencia" in clean or "qr" in clean:
+            pay_key = "bancolombia"
+
+        if not pay_key or pay_key not in PAYMENT_LABELS:
+            return _reply(
+                "Elige uno de los métodos de pago disponibles 👇",
+                sess,
+                quick_replies=[
+                    {"label": "📱 Nequi", "value": "pay:nequi"},
+                    {"label": "💚 Daviplata", "value": "pay:daviplata"},
+                    {"label": "💵 Efectivo", "value": "pay:efectivo"},
+                    {"label": "🏦 Bancolombia", "value": "pay:bancolombia"},
+                ],
+            )
+
+        sess["payment_method"] = pay_key
+        sess["pending_order_id"] = f"BY-{int(time.time() * 1000) % 100000000:08d}"
+        sess["state"] = "CONFIRM_ORDER"
+
+        subtotal = sum(int(i["price"]) * int(i["qty"]) for i in sess["cart"])
+        fee = _calc_delivery(sess["cart"])
+        total = subtotal + fee
+        order_card = {
+            "pedido": sess["pending_order_id"],
+            "negocio": sess["business"]["name"],
+            "items": [
+                {"producto": i["name"], "cantidad": int(i["qty"]), "precio": int(i["price"]) * int(i["qty"])}
+                for i in sess["cart"]
+            ],
+            "subtotal": subtotal,
+            "envio": fee,
+            "total": total,
+            "direccion": sess["address"],
+            "metodo_pago": PAYMENT_LABELS[pay_key],
+        }
+        return _reply(
+            f"📋 *Resumen de tu pedido #{sess['pending_order_id']}*\n\n"
+            f"{_cart_text(sess['business'], sess['cart'])}\n"
+            f"📍 Entrega: *{sess['address']}*\n"
+            f"💳 Pago: *{PAYMENT_LABELS[pay_key]}*\n\n"
+            "¿Confirmas el pedido? 🎯",
+            sess,
+            quick_replies=[
+                {"label": "✅ Sí, confirmar", "value": "si confirmar"},
+                {"label": "✏️ Cambiar dirección", "value": "cambiar direccion"},
+                {"label": "❌ Cancelar", "value": "cancelar"},
+            ],
+            order_card=order_card,
+        )
+
+    # ── 3. Estado CONFIRM_ORDER ──
+    if sess["state"] == "CONFIRM_ORDER":
+        if any(k in clean for k in ("si", "confirmar", "dale", "listo", "ok")):
+            order_id = sess.get("pending_order_id") or f"BY-{int(time.time() * 1000) % 100000000:08d}"
+            created = _persist_bot_order(
+                order_id=order_id,
+                business=sess["business"],
+                cart=sess["cart"],
+                address=sess["address"],
+                payment_method=sess["payment_method"] or "efectivo",
+                sender=session_id,
+                sender_name=sender_name,
+            )
+            sess["last_order_id"] = order_id
+            sess["cart"] = []
+            sess["pending_order_id"] = None
+            sess["state"] = "COMPLETED"
+            tracking_url = f"{PUBLIC_SITE_URL}/tracking.html?order={order_id}"
+            return _reply(
+                f"🎉 *¡Pedido #{order_id} confirmado!*\n"
+                f"Ya quedó registrado en *BarrioYa* y fue enviado a *{created['business']}*.\n\n"
+                f"🗺️ Sigue el estado en vivo aquí:\n{tracking_url}\n\n"
+                f"También puedes escribir *{order_id}* aquí en cualquier momento para ver el avance 💚",
+                sess,
+                quick_replies=[
+                    {"label": "🗺️ Ver seguimiento", "value": f"estado {order_id}"},
+                    {"label": "🔄 Nuevo pedido", "value": "nuevo pedido"},
+                ],
+                confirmed_order=created,
+            )
+        if any(k in clean for k in ("cambiar", "direccion")):
+            sess["state"] = "ENTER_ADDRESS"
+            return _reply("Escribe la nueva dirección de entrega 📍", sess)
+        if any(k in clean for k in ("cancelar", "no")):
+            sess["cart"] = []
+            sess["business"] = None
+            sess["pending_order_id"] = None
+            sess["state"] = "WELCOME"
+            return _reply(
+                "Pedido cancelado. ¿En qué más puedo ayudarte hoy? 🤔",
+                sess,
+                quick_replies=[
+                    {"label": "🛒 Pedir domicilio", "value": "ver negocios"},
+                    {"label": "🐾 Mascotas", "value": "biz:mascotas"},
+                ],
+            )
+        return _reply(
+            "¿Confirmas el pedido? Responde *Sí* para enviarlo o *Cancelar* si quieres modificarlo.",
+            sess,
+            quick_replies=[
+                {"label": "✅ Sí, confirmar", "value": "si confirmar"},
+                {"label": "✏️ Cambiar dirección", "value": "cambiar direccion"},
+                {"label": "❌ Cancelar", "value": "cancelar"},
+            ],
+        )
+
+    # ── 4. Estado ADD_MORE ──
+    if sess["state"] == "ADD_MORE":
+        if any(k in clean for k in ("confirmar", "listo", "pedir ya", "finalizar", "pagar")):
+            if sess.get("address"):
+                sess["state"] = "SELECT_PAYMENT"
+                return _reply(
+                    f"📍 Usamos tu dirección *{sess['address']}*.\n\n💳 ¿Cómo deseas pagar?",
+                    sess,
+                    quick_replies=[
+                        {"label": "📱 Nequi", "value": "pay:nequi"},
+                        {"label": "💚 Daviplata", "value": "pay:daviplata"},
+                        {"label": "💵 Efectivo", "value": "pay:efectivo"},
+                        {"label": "🏦 Bancolombia", "value": "pay:bancolombia"},
+                    ],
+                )
+            sess["state"] = "ENTER_ADDRESS"
+            return _reply(
+                '¡Genial! 🎉 Ahora dime tu *dirección y barrio* de entrega (ej: *"Calle 45 #28-30, Cabecera"*).',
+                sess,
+                quick_replies=[
+                    {"label": "📍 Calle 45 #28-30, Cabecera", "value": "Calle 45 #28-30, Cabecera, Bucaramanga"},
+                    {"label": "📍 Carrera 33 #52-10, Sotomayor", "value": "Carrera 33 #52-10, Sotomayor, Bucaramanga"},
+                    {"label": "📍 Calle 56 #23-15, La Concordia", "value": "Calle 56 #23-15, La Concordia, Bucaramanga"},
+                ],
+            )
+        if any(k in clean for k in ("agregar", "mas", "otro")):
+            sess["state"] = "VIEW_MENU"
+            return _menu_response(sess["business"], sess, intro="¡Dale! ¿Qué más te gustaría agregar? 🛒")
+        if any(k in clean for k in ("vaciar", "borrar", "cancelar")):
+            sess["cart"] = []
+            sess["state"] = "VIEW_MENU"
+            return _reply(
+                "🗑️ Carrito vaciado. Dime qué quieres pedir.",
+                sess,
+                quick_replies=[{"label": f"{it['emoji']} {it['name']}", "value": it["name"]} for it in sess["business"]["items"][:4]],
+            )
+        # Si el usuario escribió más productos directamente, procesarlos
+        sess["state"] = "VIEW_MENU"
+
+    # ── 5. Estado VIEW_MENU (negocio ya seleccionado) ──
+    if sess["state"] == "VIEW_MENU" and sess.get("business"):
+        # ¿El usuario mencionó otro negocio explícitamente?
+        explicit_biz = _match_business(raw, businesses) if clean.startswith("biz:") else None
+        if explicit_biz and explicit_biz["id"] != sess["business"]["id"]:
+            sess["business"] = explicit_biz
+            sess["cart"] = []
+            return _menu_response(explicit_biz, sess)
+
+        matches = _extract_items_from_text(raw, sess["business"]["items"])
+        inline_addr = _extract_inline_address(raw)
+        if inline_addr:
+            sess["address"] = inline_addr
+
+        if matches:
+            added = _merge_items_into_cart(sess["cart"], matches)
+            sess["state"] = "ADD_MORE"
+            added_lines = "\n".join(
+                f"✅ Agregado: *{a['qty']}x {a['name']}* ({_fmt_cop(int(a['price']) * int(a['qty']))})"
+                for a in added
+            )
+            addr_note = f"\n📍 Detecté tu dirección: *{inline_addr}*" if inline_addr else ""
+            return _reply(
+                f"{added_lines}\n\n{_cart_text(sess['business'], sess['cart'])}{addr_note}\n\n¿Confirmamos o quieres agregar algo más?",
+                sess,
+                quick_replies=[
+                    {"label": "✅ Confirmar pedido", "value": "confirmar"},
+                    {"label": "➕ Agregar más", "value": "agregar mas"},
+                    {"label": "🗑️ Vaciar carrito", "value": "vaciar"},
+                ],
+            )
+
+        return _reply(
+            f"No encontré ese producto en *{sess['business']['name']}* 🤔. Elige uno de la lista o escribe su nombre:",
+            sess,
+            quick_replies=[{"label": f"{it['emoji']} {it['name']}", "value": it["name"]} for it in sess["business"]["items"][:4]]
+            + [{"label": "🏪 Cambiar negocio", "value": "ver negocios"}],
+            menu_items=sess["business"]["items"],
+        )
+
+    # ── 6. WELCOME / SELECT_BUSINESS / COMPLETED — Zero-friction direct NLP! ──
+    # 6a. ¿El usuario ya escribió productos directos en el primer mensaje? (ej: "3 empanadas y 2 jugos")
+    matched_biz_by_items, direct_matches = _match_items_across_catalog(raw, businesses)
+    if matched_biz_by_items and direct_matches:
+        sess["business"] = matched_biz_by_items
+        sess["cart"] = []
+        added = _merge_items_into_cart(sess["cart"], direct_matches)
+        inline_addr = _extract_inline_address(raw)
+        if inline_addr:
+            sess["address"] = inline_addr
+        sess["state"] = "ADD_MORE"
+
+        added_lines = "\n".join(
+            f"✅ *{a['qty']}x {a['name']}* ({_fmt_cop(int(a['price']) * int(a['qty']))})"
+            for a in added
+        )
+        addr_note = f"\n📍 Dirección detectada: *{inline_addr}*" if inline_addr else ""
+        return _reply(
+            f"¡De una! {matched_biz_by_items['emoji']} Encontré esto en *{matched_biz_by_items['name']}*:\n"
+            f"{added_lines}\n\n{_cart_text(matched_biz_by_items, sess['cart'])}{addr_note}\n\n"
+            "¿Confirmamos el pedido o agregamos algo más?",
+            sess,
+            quick_replies=[
+                {"label": "✅ Confirmar pedido", "value": "confirmar"},
+                {"label": "➕ Agregar más", "value": "agregar mas"},
+                {"label": "🗑️ Vaciar carrito", "value": "vaciar"},
+            ],
+        )
+
+    # 6b. ¿El usuario eligió un comercio o vertical?
+    matched_biz = _match_business(raw, businesses)
+    if matched_biz:
+        sess["business"] = matched_biz
+        sess["cart"] = []
+        sess["state"] = "VIEW_MENU"
+        return _menu_response(matched_biz, sess)
+
+    # 6c. Consulta abierta -> intentar Gemini si está activo, si no menú amigable
+    if clean and not any(g in clean for g in ("hola", "buenas", "buenos", "menu", "pedir", "domicilio", "ayuda", "start")):
+        ai_text = await _try_gemini_recommendation(raw, businesses)
+        if ai_text:
+            return _reply(
+                ai_text,
+                sess,
+                quick_replies=[{"label": f"{b['emoji']} {b['name']}", "value": f"biz:{b['id']}"} for b in businesses[:4]],
+            )
+
+    sess["state"] = "SELECT_BUSINESS"
+    biz_lines = "\n".join(f"• {b['emoji']} *{b['name']}* ({len(b['items'])} opciones)" for b in businesses)
+    return _reply(
+        f"¡Hola {sender_name}! 👋 Soy el asistente de *BarrioYa*.\n\n"
+        f"Puedes pedirme directo en una frase (ej: *\"3 empanadas y 2 jugos\"*) o elegir un comercio/servicio:\n{biz_lines}",
+        sess,
+        quick_replies=[{"label": f"{b['emoji']} {b['name']}", "value": f"biz:{b['id']}"} for b in businesses],
+        list_title="Ver comercios",
+    )
+
+
+def build_bot_reply(message_text: str, sender_name: str = "Vecino") -> str:
+    """Wrapper síncrono conveniente (usado en tests y helpers rápidos)."""
+    import asyncio
+
+    sid = f"sync-{_norm(sender_name) or 'guest'}"
+    reset_session(sid)
+    coro = handle_bot_turn(sid, message_text, sender_name=sender_name)
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+    if loop and loop.is_running():
+        raise RuntimeError("Use await handle_bot_turn() inside an active event loop")
+    res = asyncio.run(coro)
+    return res["reply"]
+
+
+# ═══════════════════════════════════════════════════════════
+#  META WHATSAPP CLOUD API SENDER (Text + Buttons + Lists)
+# ═══════════════════════════════════════════════════════════
+
+async def _post_meta(body: dict) -> bool:
+    if not WHATSAPP_API_TOKEN or not WHATSAPP_PHONE_NUMBER_ID:
+        return False
+    url = f"https://graph.facebook.com/{META_GRAPH_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages"
+    headers = {
+        "Authorization": f"Bearer {WHATSAPP_API_TOKEN}",
+        "Content-Type": "application/json",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(url, headers=headers, json=body)
+            if resp.status_code >= 400:
+                logger.error("❌ Error Meta API (%s): %s", resp.status_code, resp.text[:300])
+                return False
+            return True
+    except Exception as e:
+        logger.error("❌ Excepción Meta API: %s", e)
+        return False
+
+
+async def mark_message_read(message_id: str) -> None:
+    if not message_id or not WHATSAPP_API_TOKEN or not WHATSAPP_PHONE_NUMBER_ID:
+        return
+    await _post_meta({
+        "messaging_product": "whatsapp",
+        "status": "read",
+        "message_id": message_id,
+    })
+
+
+async def send_whatsapp_message(
+    to: str,
+    text: str,
+    quick_replies: list[dict[str, str]] | None = None,
+    list_title: str | None = None,
+) -> bool:
+    """
+    Envía mensaje por Meta WhatsApp Cloud API:
+    - 1 a 3 quick_replies → Interactive Reply Buttons nativos de WhatsApp
+    - 4 a 10 quick_replies → Interactive List Message nativo de WhatsApp
+    - 0 quick_replies → Texto plano
+    En ausencia de credenciales Meta opera en dry-run con log detallado.
+    """
+    if not to:
+        return False
+    if not WHATSAPP_API_TOKEN or not WHATSAPP_PHONE_NUMBER_ID:
+        logger.info("💬 [DRY-RUN WhatsApp -> %s] %s", to, text[:200].replace("\n", " | "))
+        return False
+
+    qrs = quick_replies or []
+    # Meta limits: body <= 1024 chars for interactive messages
+    if 1 <= len(qrs) <= 3 and len(text) <= 1024:
+        buttons = []
+        for idx, qr in enumerate(qrs):
+            title = (qr.get("label") or qr.get("value") or f"Opción {idx + 1}")[:20]
+            btn_id = (qr.get("value") or title)[:256]
+            buttons.append({"type": "reply", "reply": {"id": btn_id, "title": title}})
+        return await _post_meta({
+            "messaging_product": "whatsapp",
+            "to": to,
+            "type": "interactive",
+            "interactive": {
+                "type": "button",
+                "body": {"text": text},
+                "action": {"buttons": buttons},
+            },
+        })
+
+    if 4 <= len(qrs) <= 10 and len(text) <= 1024:
+        rows = []
+        for idx, qr in enumerate(qrs[:10]):
+            title = (qr.get("label") or qr.get("value") or f"Opción {idx + 1}")[:24]
+            row_id = (qr.get("value") or title)[:200]
+            rows.append({"id": row_id, "title": title})
+        return await _post_meta({
+            "messaging_product": "whatsapp",
+            "to": to,
+            "type": "interactive",
+            "interactive": {
+                "type": "list",
+                "body": {"text": text},
+                "action": {
+                    "button": (list_title or "Ver opciones")[:20],
+                    "sections": [{"title": "BarrioYa", "rows": rows}],
+                },
+            },
+        })
+
+    return await _post_meta({
+        "messaging_product": "whatsapp",
+        "to": to,
+        "type": "text",
+        "text": {"preview_url": False, "body": text[:4096]},
+    })
+
+
+async def process_incoming_message(message_data: dict) -> str:
+    """Procesa un mensaje entrante real de Meta Cloud API y envía la respuesta interactiva."""
+    sender = message_data.get("sender", "")
+    sender_name = message_data.get("sender_name", "Vecino")
+    message_text = message_data.get("message_text", "")
+    message_id = message_data.get("message_id", "")
+
+    logger.info(
+        "💬 WhatsApp entrante | De: %s (%s) | Tipo: %s | Mensaje: '%s'",
+        sender,
+        sender_name,
+        message_data.get("message_type"),
+        message_text[:100],
+    )
+
+    await mark_message_read(message_id)
+    turn = await handle_bot_turn(sender, message_text, sender_name=sender_name)
+    await send_whatsapp_message(
+        sender,
+        turn["reply"],
+        quick_replies=turn.get("quick_replies"),
+        list_title=turn.get("list_title"),
+    )
+    return turn["reply"]

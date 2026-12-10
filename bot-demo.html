@@ -16,10 +16,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-  <link rel="stylesheet" href="css/styles.css?v=62">
-  <link rel="stylesheet" href="css/bot-demo.css?v=62">
-  <link rel="stylesheet" href="css/landing-revamp.css?v=62">
-  <link rel="stylesheet" href="css/bot-demo-light.css?v=62">
+  <link rel="stylesheet" href="css/styles.css?v=65">
+  <link rel="stylesheet" href="css/bot-demo.css?v=65">
+  <link rel="stylesheet" href="css/landing-revamp.css?v=65">
+  <link rel="stylesheet" href="css/bot-demo-light.css?v=65">
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
@@ -40,10 +40,10 @@
         <img src="assets/BarrioYalogo.png?v=62" alt="BarrioYa Logo" class="navbar-logo">
       </a>
       <div class="navbar-links" id="navbarLinks">
-        <a href="index.html#servicios">Servicios</a>
-        <a href="index.html#negocios">Para negocios</a>
+        <a href="servicios.html">Servicios</a>
+        <a href="afiliados.html">Para negocios</a>
         <a href="index.html#como-funciona">¿Cómo funciona?</a>
-        <a href="admin/index.html" style="color: var(--color-primary-orange); font-weight: bold;">← Volver al Admin</a>
+        <a href="tracking.html">Seguimiento</a>
       </div>
       <a href="#" class="btn btn-primary navbar-cta" id="navbarCta" onclick="event.preventDefault(); document.getElementById('waitlistModal').classList.add('active'); document.body.style.overflow='hidden';">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
@@ -62,9 +62,9 @@
     <a href="index.html#cobertura" class="mobile-link">Cobertura</a>
   </div>
 
-  <!-- Demo Banner -->
+  <!-- Bot Banner -->
   <div class="demo-banner bot-demo-banner">
-    🤖 Demo interactiva — Prueba el Bot de WhatsApp de BarrioYa (simulación)
+    🤖 Asistente BarrioYa — Pide domicilios y servicios del barrio en lenguaje natural
   </div>
 
   <!-- ═══════════════════ BOT CHAT ═══════════════════ -->
@@ -83,13 +83,20 @@
           <p>Bot inteligente para pedidos hiperlocales en tu barrio</p>
         </div>
         <div class="sidebar-features">
+          <h5>Prueba decirle 👇</h5>
+          <button type="button" class="bot-prompt-chip" data-prompt="Quiero 3 empanadas de carne y 2 jugos de lulo">🥟 "3 empanadas y 2 jugos"</button>
+          <button type="button" class="bot-prompt-chip" data-prompt="Necesito un paseador de perro">🐾 "Necesito un paseador"</button>
+          <button type="button" class="bot-prompt-chip" data-prompt="¿Qué tienen barato menos de 10000?">💡 "¿Qué hay barato?"</button>
+          <button type="button" class="bot-prompt-chip" data-prompt="Muéstrame el menú de Restaurante La Sazón">🍛 "Menú de La Sazón"</button>
+          <button type="button" class="bot-prompt-chip" data-prompt="Quiero pedir un técnico electricista">🔧 "Necesito un electricista"</button>
+        </div>
+        <div class="sidebar-features">
           <h5>Capacidades del Bot</h5>
-          <div class="feature-item"><span>🗣️</span> Entiende lenguaje natural</div>
-          <div class="feature-item"><span>🛒</span> Arma tu carrito de compras</div>
-          <div class="feature-item"><span>📍</span> Autocompletado de dirección</div>
-          <div class="feature-item"><span>💳</span> Confirma costo total</div>
-          <div class="feature-item"><span>📦</span> Enlace de seguimiento</div>
-          <div class="feature-item"><span>🤖</span> Powered by NLP/LLM</div>
+          <div class="feature-item"><span>🗣️</span> Pide directo en una sola frase</div>
+          <div class="feature-item"><span>🛒</span> Arma y edita tu carrito en vivo</div>
+          <div class="feature-item"><span>💳</span> Nequi, Daviplata, Bancolombia o Efectivo</div>
+          <div class="feature-item"><span>📦</span> Registra pedidos reales + tracking</div>
+          <div class="feature-item"><span>📲</span> Motor listo para WhatsApp Cloud API</div>
         </div>
       </aside>
 
@@ -102,12 +109,24 @@
           <div class="contact-info">
             <h4>BarrioYa Bot</h4>
             <p class="typing-indicator" id="typingIndicator">escribiendo...</p>
-            <p class="status-text" id="statusText">● en línea</p>
+            <p class="status-text" id="statusText">● en línea · Motor inteligente</p>
+          </div>
+          <div class="topbar-bot-actions">
+            <button type="button" class="bot-reset-btn" id="botResetBtn" title="Iniciar nueva conversación">🔄 Nuevo chat</button>
+            <a href="https://wa.me/573046279171?text=Hola%20BarrioYa%2C%20quiero%20hacer%20un%20pedido" target="_blank" rel="noopener noreferrer" class="bot-wa-direct-btn">💬 WhatsApp</a>
           </div>
         </div>
 
         <div class="bot-messages-container" id="messagesContainer">
           <!-- Messages injected by JS -->
+        </div>
+
+        <div class="bot-live-cart-bar" id="botLiveCartBar" style="display:none;">
+          <div class="bot-live-cart-info" id="botLiveCartInfo">🛒 0 ítems · $0</div>
+          <div class="bot-live-cart-actions">
+            <button type="button" class="bot-cart-confirm-mini" id="botCartConfirmBtn">✅ Confirmar</button>
+            <button type="button" class="bot-cart-clear-mini" id="botCartClearBtn">🗑️</button>
+          </div>
         </div>
 
         <div id="quickRepliesContainer"></div>
@@ -136,12 +155,14 @@
     </div>
   </div>
 
-  <script src="js/main.js?v=62"></script>
-  <script src="js/bot-demo.js?v=62"></script>
+  <script src="js/config.js?v=65"></script>
+  <script src="js/main.js?v=65"></script>
+  <script src="js/cart.js?v=65"></script>
+  <script src="js/bot-demo.js?v=65"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=21')
+        navigator.serviceWorker.register('/sw.js?v=26')
           .then(reg => console.log('[SW] Registered:', reg.scope))
           .catch(err => console.warn('[SW] Registration failed:', err));
       });
@@ -151,6 +172,6 @@
   <!-- GSAP Animations -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
-  <script src="js/gsap-animations.js?v=62"></script>
+  <script src="js/gsap-animations.js?v=64"></script>
 </body>
 </html>
