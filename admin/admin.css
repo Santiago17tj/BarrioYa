@@ -1389,8 +1389,8 @@ body {
 }
 
 .admin-modal--wide {
-  max-width: 640px;
-  max-height: 92vh;
+  max-width: min(640px, calc(100vw - 1.5rem));
+  max-height: 92dvh;
   overflow-y: auto;
 }
 
@@ -1401,6 +1401,15 @@ body {
   border: 1px solid var(--border, rgba(255,255,255,0.1));
   margin-bottom: 0.9rem;
   z-index: 1;
+}
+
+@media (max-width: 768px) {
+  .biz-map-picker {
+    height: 180px;
+  }
+  .businesses-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .admin-owner-box {

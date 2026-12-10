@@ -26,9 +26,9 @@
     crossorigin="" />
 
   <!-- Styles -->
-  <link rel="stylesheet" href="css/styles.css?v=63">
-  <link rel="stylesheet" href="css/tracking.css?v=63">
-  <link rel="stylesheet" href="css/landing-revamp.css?v=63">
+  <link rel="stylesheet" href="css/styles.css?v=68">
+  <link rel="stylesheet" href="css/tracking.css?v=68">
+  <link rel="stylesheet" href="css/landing-revamp.css?v=68">
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
@@ -44,14 +44,14 @@
   <nav class="navbar scrolled" id="navbar">
     <div class="container">
       <a href="index.html" aria-label="BarrioYa - Inicio">
-        <img src="assets/BarrioYalogo.png?v=34" alt="BarrioYa Logo" class="navbar-logo">
+        <img src="assets/BarrioYalogo.png?v=68" alt="BarrioYa Logo" class="navbar-logo" width="85" height="42">
       </a>
 
       <div class="navbar-links" id="navbarLinks">
-        <a href="index.html#servicios">Servicios</a>
-        <a href="index.html#negocios">Para negocios</a>
+        <a href="servicios.html">Servicios</a>
+        <a href="afiliados.html">Para negocios</a>
         <a href="index.html#como-funciona">¿Cómo funciona?</a>
-        <a href="index.html#cobertura">Cobertura</a>
+        <a href="bot-demo.html">Bot WhatsApp</a>
       </div>
 
       <a href="#" class="btn btn-primary navbar-cta" id="navbarCta" onclick="event.preventDefault(); document.getElementById('waitlistModal').classList.add('active'); document.body.style.overflow='hidden';">
@@ -67,10 +67,11 @@
 
   <!-- Mobile Menu -->
   <div class="mobile-menu" id="mobileMenu">
-    <a href="index.html#servicios" class="mobile-link">Servicios</a>
-    <a href="index.html#negocios" class="mobile-link">Para negocios</a>
+    <a href="servicios.html" class="mobile-link">Servicios</a>
+    <a href="afiliados.html" class="mobile-link">Para negocios</a>
     <a href="index.html#como-funciona" class="mobile-link">¿Cómo funciona?</a>
-    <a href="index.html#cobertura" class="mobile-link">Cobertura</a>
+    <a href="bot-demo.html" class="mobile-link">Bot WhatsApp</a>
+    <a href="#" class="btn btn-primary open-waitlist" onclick="event.preventDefault(); document.getElementById('waitlistModal').classList.add('active'); document.body.style.overflow='hidden';">App Próximamente</a>
   </div>
 
   <!-- ═══════════════════ TRACKING ═══════════════════ -->
@@ -191,18 +192,19 @@
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""></script>
 
-  <script src="js/config.js?v=64"></script>
-  <script src="js/main.js?v=64"></script>
-  <script src="js/tracking.js?v=64"></script>
+  <script src="js/config.js?v=68"></script>
+  <script src="js/analytics.js?v=68"></script>
+  <script src="js/main.js?v=68"></script>
+  <script src="js/tracking.js?v=68"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js')
+        navigator.serviceWorker.register('/sw.js?v=29')
           .then(reg => console.log('[SW] Registered:', reg.scope))
           .catch(err => console.warn('[SW] Registration failed:', err));
       });
     }
   </script>
-  <script src="js/custom-cursor.js?v=52"></script>
+  <script src="js/custom-cursor.js?v=68"></script>
 </body>
 </html>

@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Prueba la experiencia del Bot de WhatsApp de BarrioYa. Pide domicilios con lenguaje natural.">
+  <meta name="description"
+    content="Prueba la experiencia del Bot de WhatsApp de BarrioYa. Pide domicilios con lenguaje natural.">
 
   <meta property="og:title" content="Bot WhatsApp Demo — BarrioYa">
   <meta property="og:description" content="Prueba cómo funciona nuestro bot inteligente de pedidos por WhatsApp.">
@@ -14,12 +16,13 @@
   <link rel="icon" type="image/png" sizes="512x512" href="/assets/icon-512.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap">
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-  <link rel="stylesheet" href="css/styles.css?v=66">
-  <link rel="stylesheet" href="css/bot-demo.css?v=66">
-  <link rel="stylesheet" href="css/landing-revamp.css?v=66">
-  <link rel="stylesheet" href="css/bot-demo-light.css?v=66">
+  <link rel="stylesheet" href="css/styles.css?v=68">
+  <link rel="stylesheet" href="css/bot-demo.css?v=68">
+  <link rel="stylesheet" href="css/landing-revamp.css?v=68">
+  <link rel="stylesheet" href="css/bot-demo-light.css?v=68">
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
@@ -31,13 +34,14 @@
 
   <!-- No inline styles, using stylesheets with bot- prefixed classes -->
 </head>
-<body class="page-loaded">
+
+<body class="page-loaded bot-shell">
 
   <!-- ═══════════════════ NAVBAR ═══════════════════ -->
   <nav class="navbar scrolled" id="navbar">
     <div class="container">
       <a href="index.html" aria-label="BarrioYa - Inicio">
-        <img src="assets/BarrioYalogo.png?v=62" alt="BarrioYa Logo" class="navbar-logo">
+        <img src="assets/BarrioYalogo.png?v=68" alt="BarrioYa Logo" class="navbar-logo" width="85" height="42">
       </a>
       <div class="navbar-links" id="navbarLinks">
         <a href="servicios.html">Servicios</a>
@@ -45,8 +49,13 @@
         <a href="index.html#como-funciona">¿Cómo funciona?</a>
         <a href="tracking.html">Seguimiento</a>
       </div>
-      <a href="#" class="btn btn-primary navbar-cta" id="navbarCta" onclick="event.preventDefault(); document.getElementById('waitlistModal').classList.add('active'); document.body.style.overflow='hidden';">
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
+      <a href="#" class="btn btn-primary navbar-cta" id="navbarCta"
+        onclick="event.preventDefault(); document.getElementById('waitlistModal').classList.add('active'); document.body.style.overflow='hidden';">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 8v4l3 3" />
+          <circle cx="12" cy="12" r="10" />
+        </svg>
         App Próximamente
       </a>
       <button class="navbar-toggle" id="navbarToggle" aria-label="Abrir menú">
@@ -56,10 +65,11 @@
   </nav>
 
   <div class="mobile-menu" id="mobileMenu">
-    <a href="index.html#servicios" class="mobile-link">Servicios</a>
-    <a href="index.html#negocios" class="mobile-link">Para negocios</a>
+    <a href="servicios.html" class="mobile-link">Servicios</a>
+    <a href="afiliados.html" class="mobile-link">Para negocios</a>
     <a href="index.html#como-funciona" class="mobile-link">¿Cómo funciona?</a>
-    <a href="index.html#cobertura" class="mobile-link">Cobertura</a>
+    <a href="tracking.html" class="mobile-link">Seguimiento</a>
+    <a href="#" class="btn btn-primary open-waitlist" onclick="event.preventDefault(); document.getElementById('waitlistModal').classList.add('active'); document.body.style.overflow='hidden';">App Próximamente</a>
   </div>
 
   <!-- Bot Banner -->
@@ -84,11 +94,16 @@
         </div>
         <div class="sidebar-features">
           <h5>Prueba decirle 👇</h5>
-          <button type="button" class="bot-prompt-chip" data-prompt="¿Qué hay cerca de mí en Cabecera?">📍 "¿Qué hay cerca en Cabecera?"</button>
-          <button type="button" class="bot-prompt-chip" data-prompt="¿Dónde compro leche cerca?">🥛 "¿Dónde compro leche cerca?"</button>
-          <button type="button" class="bot-prompt-chip" data-prompt="Necesito un plomero cerca en Cabecera">🔧 "Plomero cerca en Cabecera"</button>
-          <button type="button" class="bot-prompt-chip" data-prompt="Quiero 3 empanadas de carne y 2 jugos de lulo">🥟 "3 empanadas y 2 jugos"</button>
-          <button type="button" class="bot-prompt-chip" data-prompt="¿Qué tienen barato menos de 10000?">💡 "¿Qué hay barato?"</button>
+          <button type="button" class="bot-prompt-chip" data-prompt="¿Qué hay cerca de mí en Cabecera?">📍 "¿Qué hay
+            cerca en Cabecera?"</button>
+          <button type="button" class="bot-prompt-chip" data-prompt="¿Dónde compro leche cerca?">🥛 "¿Dónde compro leche
+            cerca?"</button>
+          <button type="button" class="bot-prompt-chip" data-prompt="Necesito un plomero cerca en Cabecera">🔧 "Plomero
+            cerca en Cabecera"</button>
+          <button type="button" class="bot-prompt-chip" data-prompt="Quiero 3 empanadas de carne y 2 jugos de lulo">🥟
+            "3 empanadas y 2 jugos"</button>
+          <button type="button" class="bot-prompt-chip" data-prompt="¿Qué tienen barato menos de 10000?">💡 "¿Qué hay
+            barato?"</button>
         </div>
         <div class="sidebar-features">
           <h5>Capacidades del Bot</h5>
@@ -112,8 +127,10 @@
             <p class="status-text" id="statusText">● en línea · Motor inteligente</p>
           </div>
           <div class="topbar-bot-actions">
-            <button type="button" class="bot-reset-btn" id="botResetBtn" title="Iniciar nueva conversación">🔄 Nuevo chat</button>
-            <a href="https://wa.me/573046279171?text=Hola%20BarrioYa%2C%20quiero%20hacer%20un%20pedido" target="_blank" rel="noopener noreferrer" class="bot-wa-direct-btn">💬 WhatsApp</a>
+            <button type="button" class="bot-reset-btn" id="botResetBtn" title="Iniciar nueva conversación">🔄 Nuevo
+              chat</button>
+            <a href="https://wa.me/573046279171?text=Hola%20BarrioYa%2C%20quiero%20hacer%20un%20pedido" target="_blank"
+              rel="noopener noreferrer" class="bot-wa-direct-btn">💬 WhatsApp</a>
           </div>
         </div>
 
@@ -139,19 +156,28 @@
           </div>
           <div class="bot-loc-actions">
             <button type="button" class="bot-loc-gps-btn" id="botUseGpsBtn">🎯 Usar mi GPS actual</button>
-            <button type="button" class="bot-loc-zone-btn" data-zone="cabecera" data-lat="7.1174" data-lng="-73.1135" data-label="Cabecera del Llano">Cabecera</button>
-            <button type="button" class="bot-loc-zone-btn" data-zone="sotomayor" data-lat="7.1215" data-lng="-73.1178" data-label="Sotomayor">Sotomayor</button>
-            <button type="button" class="bot-loc-zone-btn" data-zone="provenza" data-lat="7.0928" data-lng="-73.1165" data-label="Provenza">Provenza</button>
-            <button type="button" class="bot-loc-zone-btn" data-zone="ciudadela" data-lat="7.1108" data-lng="-73.1246" data-label="La Ciudadela">La Ciudadela</button>
-            <button type="button" class="bot-loc-zone-btn" data-zone="centro" data-lat="7.1254" data-lng="-73.1198" data-label="Centro (Comuna 15)">Centro</button>
+            <button type="button" class="bot-loc-zone-btn" data-zone="cabecera" data-lat="7.1174" data-lng="-73.1135"
+              data-label="Cabecera del Llano">Cabecera</button>
+            <button type="button" class="bot-loc-zone-btn" data-zone="sotomayor" data-lat="7.1215" data-lng="-73.1178"
+              data-label="Sotomayor">Sotomayor</button>
+            <button type="button" class="bot-loc-zone-btn" data-zone="provenza" data-lat="7.0928" data-lng="-73.1165"
+              data-label="Provenza">Provenza</button>
+            <button type="button" class="bot-loc-zone-btn" data-zone="ciudadela" data-lat="7.1108" data-lng="-73.1246"
+              data-label="La Ciudadela">La Ciudadela</button>
+            <button type="button" class="bot-loc-zone-btn" data-zone="centro" data-lat="7.1254" data-lng="-73.1198"
+              data-label="Centro (Comuna 15)">Centro</button>
           </div>
         </div>
 
         <div class="bot-chat-input-area">
-          <button type="button" class="bot-loc-trigger-btn" id="botLocationBtn" title="Enviar mi ubicación para ver qué hay cerca" aria-label="Enviar ubicación">📍</button>
-          <input type="text" class="bot-chat-input" id="chatInput" placeholder="Pregunta qué hay cerca o escribe tu pedido..." autocomplete="off">
+          <button type="button" class="bot-loc-trigger-btn" id="botLocationBtn"
+            title="Enviar mi ubicación para ver qué hay cerca" aria-label="Enviar ubicación">📍</button>
+          <input type="text" class="bot-chat-input" id="chatInput"
+            placeholder="Pregunta qué hay cerca o escribe tu pedido..." autocomplete="off">
           <button class="bot-send-btn" id="sendBtn" aria-label="Enviar mensaje">
-            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24">
+              <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+            </svg>
           </button>
         </div>
       </div>
@@ -163,24 +189,25 @@
     <div class="modal">
       <div class="modal-icon">🚀</div>
       <h2>¡La App viene pronto!</h2>
-      <p>Estamos construyendo algo increíble para tu barrio. Mientras tanto, pide todo lo que necesites por WhatsApp.</p>
+      <p>Estamos construyendo algo increíble para tu barrio. Mientras tanto, pide todo lo que necesites por WhatsApp.
+      </p>
       <a href="https://wa.me/573046279171?text=Hola%20BarrioYa%2C%20quiero%20unirme%20a%20la%20lista%20de%20espera%20de%20la%20App"
-         class="btn btn-whatsapp" target="_blank" rel="noopener" style="margin-bottom: var(--space-md); width: 100%;">
+        class="btn btn-whatsapp" target="_blank" rel="noopener" style="margin-bottom: var(--space-md); width: 100%;">
         Unirme a la lista de espera
       </a>
       <button class="btn btn-secondary" id="closeWaitlist" style="width: 100%;">Cerrar</button>
     </div>
   </div>
 
-  <script src="js/config.js?v=67"></script>
-  <script src="js/analytics.js?v=67"></script>
-  <script src="js/main.js?v=67"></script>
-  <script src="js/cart.js?v=67"></script>
-  <script src="js/bot-demo.js?v=67"></script>
+  <script src="js/config.js?v=68"></script>
+  <script src="js/analytics.js?v=68"></script>
+  <script src="js/main.js?v=68"></script>
+  <script src="js/cart.js?v=68"></script>
+  <script src="js/bot-demo.js?v=68"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=27')
+        navigator.serviceWorker.register('/sw.js?v=29')
           .then(reg => console.log('[SW] Registered:', reg.scope))
           .catch(err => console.warn('[SW] Registration failed:', err));
       });
@@ -190,6 +217,7 @@
   <!-- GSAP Animations -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
-  <script src="js/gsap-animations.js?v=64"></script>
+  <script src="js/gsap-animations.js?v=68"></script>
 </body>
+
 </html>

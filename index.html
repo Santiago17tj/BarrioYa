@@ -32,20 +32,14 @@
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
 
   <!-- Styles -->
-  <link rel="stylesheet" href="css/styles.css?v=62">
-  <link rel="stylesheet" href="css/cart.css?v=62">
-  <link rel="stylesheet" href="css/tracking.css?v=62">
-  <link rel="stylesheet" href="css/profile.css?v=62">
-  <link rel="stylesheet" href="admin/admin.css?v=62">
-  <link rel="stylesheet" href="css/bot-demo.css?v=62">
-  <link rel="stylesheet" href="css/landing-revamp.css?v=62">
-  <link rel="stylesheet" href="css/checkout.css?v=62">
+  <link rel="stylesheet" href="css/styles.css?v=68">
+  <link rel="stylesheet" href="css/cart.css?v=68">
+  <link rel="stylesheet" href="css/tracking.css?v=68">
+  <link rel="stylesheet" href="css/profile.css?v=68">
+  <link rel="stylesheet" href="css/landing-revamp.css?v=68">
+  <link rel="stylesheet" href="css/checkout.css?v=68">
   <!-- Swiper CSS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
-  <link rel="stylesheet" href="css/bot-demo-light.css?v=62">
-
-  <!-- Chart.js (for Admin Dashboard) -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
@@ -82,16 +76,14 @@
        width: 100vw;
        height: 100vh;
        background: linear-gradient(135deg, #F8FAFC 0%, #FFFBF0 100%);
-display: flex !important;
-visibility: visible !important;
        z-index: 9999;
        display: flex;
        align-items: center;
        justify-content: center;
        opacity: 1;
        pointer-events: auto;
-       transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1),
-                   pointer-events 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+       transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                   pointer-events 0.3s cubic-bezier(0.4, 0, 0.2, 1);
      }
 
      /* Fade Out Animation */
@@ -309,7 +301,7 @@ animation: bounce 1.4s ease-in-out infinite;
      }
    </style>
 </head>
-<body>
+<body class="has-bottom-nav">
 
   <!-- Custom Cursor -->
   <div class="cursor-dot"></div>
@@ -410,7 +402,7 @@ animation: bounce 1.4s ease-in-out infinite;
     <div class="scroll-progress-container"><div class="scroll-progress-bar" id="scrollProgressBar"></div></div>
     <div class="container">
       <a href="index.html" aria-label="BarrioYa - Inicio" data-testid="navbar-logo-link">
-        <img src="assets/BarrioYalogo.png?v=52" alt="BarrioYa Logo" class="navbar-logo" data-testid="navbar-logo">
+        <img src="assets/BarrioYalogo.png?v=68" alt="BarrioYa Logo" class="navbar-logo" width="85" height="42" data-testid="navbar-logo">
       </a>
 
       <div class="navbar-links" id="navbarLinks">
@@ -610,7 +602,7 @@ animation: bounce 1.4s ease-in-out infinite;
         <!-- Domicilios -->
         <a href="servicios.html#domicilios" class="service-hero-card fade-in" id="superappDelivery">
           <div class="service-hero-media">
-            <video class="lazy-video" autoplay loop muted playsinline preload="none" poster="assets/img-domicilios.png">
+            <video class="lazy-video" autoplay loop muted playsinline preload="none" poster="assets/img-domicilios.webp">
               <source data-src="assets/videos/video-domicilios.mp4" type="video/mp4">
             </video>
             <div class="service-hero-overlay"></div>
@@ -626,7 +618,7 @@ animation: bounce 1.4s ease-in-out infinite;
         <!-- Mascotas -->
         <a href="servicios.html#mascotas" class="service-hero-card fade-in" id="superappPets">
           <div class="service-hero-media">
-            <video class="lazy-video" autoplay loop muted playsinline preload="none" poster="assets/img-mascotas.png">
+            <video class="lazy-video" autoplay loop muted playsinline preload="none" poster="assets/img-mascotas.webp">
               <source data-src="assets/videos/video-mascotas.mp4" type="video/mp4">
             </video>
             <div class="service-hero-overlay"></div>
@@ -642,7 +634,7 @@ animation: bounce 1.4s ease-in-out infinite;
         <!-- Mandados -->
         <a href="servicios.html#mandados" class="service-hero-card service-hero-card--small fade-in" id="superappErrands">
           <div class="service-hero-media">
-            <video class="lazy-video" autoplay loop muted playsinline preload="none" poster="assets/img-mandados.png">
+            <video class="lazy-video" autoplay loop muted playsinline preload="none" poster="assets/img-mandados.webp">
               <source data-src="assets/videos/video-mandados.mp4" type="video/mp4">
             </video>
             <div class="service-hero-overlay"></div>
@@ -658,7 +650,7 @@ animation: bounce 1.4s ease-in-out infinite;
         <!-- Técnicos -->
         <a href="servicios.html#tecnicos" class="service-hero-card service-hero-card--small fade-in" id="superappTech">
           <div class="service-hero-media">
-            <video class="lazy-video" autoplay loop muted playsinline preload="none" poster="assets/img-tecnicos.png">
+            <video class="lazy-video" autoplay loop muted playsinline preload="none" poster="assets/img-tecnicos.webp">
               <source data-src="assets/videos/video-tecnicos.mp4" type="video/mp4">
             </video>
             <div class="service-hero-overlay"></div>
@@ -814,42 +806,42 @@ animation: bounce 1.4s ease-in-out infinite;
       <div class="swiper business-swiper">
         <div class="swiper-wrapper">
           <div class="swiper-slide bento-card">
-            <div class="bento-card-img"><img src="assets/businesses/negocio-1.jpg" alt="Sin comisiones abusivas" loading="lazy"></div>
+            <div class="bento-card-img"><img src="assets/businesses/negocio-1.webp" alt="Sin comisiones abusivas" width="760" height="533" loading="lazy" decoding="async"></div>
             <div class="bento-card-body">
               <h4>💰 Sin comisiones abusivas</h4>
               <p>Modelo justo con suscripción mensual asequible, no un porcentaje de cada venta.</p>
             </div>
           </div>
           <div class="swiper-slide bento-card">
-            <div class="bento-card-img"><img src="assets/businesses/negocio-2.jpg" alt="Panel de gestión" loading="lazy"></div>
+            <div class="bento-card-img"><img src="assets/businesses/negocio-2.webp" alt="Panel de gestión" width="760" height="526" loading="lazy" decoding="async"></div>
             <div class="bento-card-body">
               <h4>📊 Panel de gestión de pedidos</h4>
               <p>Controla tus pedidos, horarios y menú desde una herramienta fácil de usar.</p>
             </div>
           </div>
           <div class="swiper-slide bento-card">
-            <div class="bento-card-img"><img src="assets/businesses/negocio-3.jpg" alt="Clientes de tu barrio" loading="lazy"></div>
+            <div class="bento-card-img"><img src="assets/businesses/negocio-3.webp" alt="Clientes de tu barrio" width="760" height="507" loading="lazy" decoding="async"></div>
             <div class="bento-card-body">
               <h4>📍 Clientes de tu mismo barrio</h4>
               <p>Personas que ya te conocen y confían en ti. Refuerza la relación con tu comunidad.</p>
             </div>
           </div>
           <div class="swiper-slide bento-card">
-            <div class="bento-card-img"><img src="assets/businesses/negocio-4.jpg" alt="Fácil de usar" loading="lazy"></div>
+            <div class="bento-card-img"><img src="assets/businesses/negocio-4.webp" alt="Fácil de usar" width="760" height="528" loading="lazy" decoding="async"></div>
             <div class="bento-card-body">
               <h4>📱 Fácil de usar, sin conocimientos técnicos</h4>
               <p>Interfaz sencilla pensada para que cualquier persona pueda gestionar su negocio.</p>
             </div>
           </div>
           <div class="swiper-slide bento-card">
-            <div class="bento-card-img"><img src="assets/businesses/negocio-5.jpg" alt="Más visibilidad local" loading="lazy"></div>
+            <div class="bento-card-img"><img src="assets/businesses/negocio-5.webp" alt="Más visibilidad local" width="760" height="526" loading="lazy" decoding="async"></div>
             <div class="bento-card-body">
               <h4>📈 Más visibilidad local</h4>
               <p>Aparece en la app y en WhatsApp para todos los vecinos que buscan servicios cerca.</p>
             </div>
           </div>
           <div class="swiper-slide bento-card">
-            <div class="bento-card-img"><img src="assets/businesses/negocio-6.jpg" alt="Profesionales del barrio" loading="lazy"></div>
+            <div class="bento-card-img"><img src="assets/businesses/negocio-6.webp" alt="Profesionales del barrio" width="760" height="506" loading="lazy" decoding="async"></div>
             <div class="bento-card-body">
               <h4>🔧 Profesionales del barrio</h4>
               <p>Ofrece tus servicios técnicos o tutorías directamente a los vecinos que te necesitan.</p>
@@ -943,7 +935,7 @@ animation: bounce 1.4s ease-in-out infinite;
           <div class="testi-quote-icon">❝</div>
           <blockquote>"Llego cansada del trabajo y lo último que quiero es salir. Con BarrioYa pido del restaurante del barrio y en 15 minutos tengo mi cena en la puerta. ¡Es como tener el barrio en el celular!"</blockquote>
           <div class="testi-author">
-            <div class="testi-avatar"><img src="assets/avatars/avatar-maria.png" alt="María" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>
+            <div class="testi-avatar"><img src="assets/avatars/avatar-maria.webp" alt="María" width="48" height="48" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>
             <div>
               <div class="testi-name">María</div>
               <div class="testi-role">Profesional · Barrio Cabecera</div>
@@ -956,7 +948,7 @@ animation: bounce 1.4s ease-in-out infinite;
           <div class="testi-quote-icon">❝</div>
           <blockquote>"Trabajo desde casa y no puedo sacar a pasear a Rocky todos los días. El paseador de BarrioYa vive a 3 cuadras y ya se conocen. También me hacen mandados cuando no puedo salir."</blockquote>
           <div class="testi-author">
-            <div class="testi-avatar"><img src="assets/avatars/avatar-josue.png" alt="Josué" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>
+            <div class="testi-avatar"><img src="assets/avatars/avatar-josue.webp" alt="Josué" width="48" height="48" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>
             <div>
               <div class="testi-name">Josué</div>
               <div class="testi-role">Home office · Barrio La Concordia</div>
@@ -969,7 +961,7 @@ animation: bounce 1.4s ease-in-out infinite;
           <div class="testi-quote-icon">❝</div>
           <blockquote>"Necesitábamos una solución local para entregas internas rápidas. BarrioYa nos conecta con mandaderos confiables del mismo sector. Eficiente y económico."</blockquote>
           <div class="testi-author">
-            <div class="testi-avatar"><img src="assets/avatars/avatar-3minutos.png" alt="3 Minutos" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>
+            <div class="testi-avatar"><img src="assets/avatars/avatar-3minutos.webp" alt="3 Minutos" width="48" height="48" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>
             <div>
               <div class="testi-name">3 Minutos</div>
               <div class="testi-role">Empresa · Gestión de entregas internas</div>
@@ -1010,7 +1002,7 @@ animation: bounce 1.4s ease-in-out infinite;
           <a href="javascript:void(0)" onclick="openAdminLogin()" style="margin-top: 1rem; color: var(--color-primary-orange); font-size: 0.8rem; display: flex; align-items: center; gap: 0.4rem;">
             🔒 Acceso para Negocios
           </a>
-          <a href="assets/modelo-negocio-canvas.png" target="_blank" style="margin-top: 0.5rem; color: var(--by-amber); font-size: 0.8rem; display: flex; align-items: center; gap: 0.4rem;">
+          <a href="assets/modelo-negocio-canvas.webp" target="_blank" style="margin-top: 0.5rem; color: var(--by-amber); font-size: 0.8rem; display: flex; align-items: center; gap: 0.4rem;">
             📊 Modelo de Negocios (Canvas)
           </a>
         </div>
@@ -1851,15 +1843,15 @@ animation: bounce 1.4s ease-in-out infinite;
   </nav>
 
   <!-- Scripts -->
-  <script src="js/config.js?v=67"></script>
-  <script src="js/analytics.js?v=67"></script>
-  <script src="js/main.js?v=67"></script>
-  <script src="js/auth.js?v=67"></script>
-  <script src="js/cart.js?v=67"></script>
+  <script src="js/config.js?v=68"></script>
+  <script src="js/analytics.js?v=68"></script>
+  <script src="js/main.js?v=68"></script>
+  <script src="js/auth.js?v=68"></script>
+  <script src="js/cart.js?v=68"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js?v=21')
+        navigator.serviceWorker.register('/sw.js?v=29')
           .then(reg => {
             console.log('[SW] Registered:', reg.scope);
             reg.update();
@@ -1892,24 +1884,17 @@ animation: bounce 1.4s ease-in-out infinite;
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""></script>
-  <script src="js/tracking.js?v=67"></script>
-  <script src="js/checkout.js?v=67"></script>
-  <script src="js/menu-page.js?v=67"></script>
-  <script src="js/bot-demo.js?v=67"></script>
-  <script src="js/router.js?v=67"></script>
+  <script src="js/tracking.js?v=68"></script>
+  <script src="js/checkout.js?v=68"></script>
+  <script src="js/menu-page.js?v=68"></script>
+  <script src="js/bot-demo.js?v=68"></script>
+  <script src="js/router.js?v=68"></script>
 
-  <!-- ═══════════════════════════════════════════════════════════
-       PRELOADER / SPLASH SCREEN – JavaScript
-       ═══════════════════════════════════════════════════════════ -->
-  
-
-
-  <!-- GSAP Animations -->
-  <!-- Swiper JS -->
+  <!-- GSAP Animations & Swiper -->
   <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
-  <script src="js/gsap-animations.js?v=60"></script>
-  <script src="js/custom-cursor.js?v=60"></script>
+  <script src="js/gsap-animations.js?v=68"></script>
+  <script src="js/custom-cursor.js?v=68"></script>
 </body>
 </html>

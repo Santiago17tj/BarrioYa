@@ -68,6 +68,11 @@
 
 /* --- Tipografía global landing --- */
 
+html {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 body {
 
   font-family: 'Outfit', system-ui, -apple-system, sans-serif !important;
@@ -75,6 +80,10 @@ body {
   background-color: var(--by-bg-warm) !important;
 
   color: var(--by-text) !important;
+
+  overflow-x: clip;
+
+  max-width: 100%;
 
 }
 
@@ -4632,10 +4641,29 @@ body.page-loaded .page-entrance:nth-child(4) { transition-delay: 0.4s; }
 }
 
 /* ── Interactive Navbar Pill-Hover ── */
-.navbar-links {
-  position: relative;
-  display: flex;
-  align-items: center;
+@media (min-width: 768px) {
+  .navbar-links {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+}
+@media (max-width: 767px) {
+  .navbar-links,
+  .navbar-cta {
+    display: none !important;
+  }
+  .navbar-toggle {
+    display: flex !important;
+  }
+  .navbar .container {
+    padding: 0 1rem !important;
+    justify-content: space-between;
+  }
+  .navbar-logo {
+    height: 36px;
+    width: auto;
+  }
 }
 .navbar-links a {
   position: relative;
@@ -5537,14 +5565,9 @@ body.page-loaded .page-entrance:nth-child(4) { transition-delay: 0.4s; }
    PREMIUM ANIMATIONS, TRANSITIONS & MENU REALISM UPGRADES
    ═══════════════════════════════════════════════════════════ */
 
-/* Page load fade in transition */
+/* Instant first paint without hiding body */
 body {
-  opacity: 0;
-  animation: pageFadeIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes pageFadeIn {
-  to { opacity: 1; }
+  opacity: 1;
 }
 
 /* Premium Mobile Menu circular clip-path reveal & stagger */
@@ -5856,5 +5879,60 @@ body {
 body.page-exit {
   opacity: 0;
   transition: opacity 0.3s ease;
+}
+
+/* ── Global Overflow Clip, Mobile Polish & Floating Button Safety ── */
+.hero,
+.for-business,
+.whatsapp-section,
+.coverage-v2,
+.testimonials-v2,
+.services {
+  overflow-x: clip;
+}
+
+.svc-detail-media video,
+.service-video-wrap video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@media (max-width: 768px) {
+  .hero {
+    padding-top: 92px;
+    padding-bottom: 2.5rem;
+    min-height: auto;
+  }
+  .phone-mockup-wrap {
+    max-width: 310px !important;
+    width: 100%;
+    margin: 1.5rem auto 0;
+  }
+  .hero-ctas {
+    flex-direction: column;
+    width: 100%;
+  }
+  .hero-ctas .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .svc-detail-media,
+  .service-video-wrap {
+    aspect-ratio: 16 / 10;
+  }
+  body.has-bottom-nav .whatsapp-float,
+  body:has(.bottom-nav) .whatsapp-float,
+  body.has-bottom-nav .cart-fab,
+  body:has(.bottom-nav) .cart-fab {
+    bottom: 82px !important;
+  }
+  body.has-bottom-nav .whatsapp-float,
+  body:has(.bottom-nav) .whatsapp-float {
+    right: 16px !important;
+    width: 52px !important;
+    height: 52px !important;
+  }
 }
 

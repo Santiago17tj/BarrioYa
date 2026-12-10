@@ -44,6 +44,12 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    // #bot-demo ahora vive en bot-demo.html
+    if (viewId === 'bot-demo') {
+      window.location.href = '/bot-demo.html';
+      return;
+    }
+
     // Mapeo especial para categorías de servicios
     const validViews = Object.keys(views);
     const serviceCategories = ['domicilios', 'mascotas', 'mandados', 'tecnicos'];

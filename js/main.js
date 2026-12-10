@@ -13,32 +13,51 @@ const initPreloader = () => {
 
   if (!preloader) return;
 
-  // Set body overflow hidden while preloader is active
-  body.classList.add('preloader-active');
+  const prefersReduced =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let alreadySeen = false;
+  try {
+    alreadySeen = sessionStorage.getItem('by_intro_seen') === '1';
+  } catch {}
 
-  // Function to fade out preloader
+  if (alreadySeen || prefersReduced) {
+    body.classList.remove('preloader-active');
+    body.style.overflow = '';
+    preloader.style.display = 'none';
+    preloader.remove();
+    return;
+  }
+
+  try {
+    sessionStorage.setItem('by_intro_seen', '1');
+  } catch {}
+
+  body.classList.add('preloader-active');
+  let dismissed = false;
+
   const fadeOutPreloader = () => {
+    if (dismissed) return;
+    dismissed = true;
     preloader.classList.add('fade-out');
-    
-    // Remove preloader-active class and restore scroll after animation
+
     setTimeout(() => {
+      preloader.style.display = 'none';
       body.classList.remove('preloader-active');
       body.style.overflow = '';
-    }, 800); // Match transition duration
+    }, 300);
   };
 
-  // Trigger preloader fade-out after page load (2.5 seconds)
-  const preloaderDuration = 2500; // 2.5 seconds
-
-  // If page is already loaded (cached)
-  if (document.readyState === 'complete') {
-    setTimeout(fadeOutPreloader, preloaderDuration);
-  } else {
-    // Wait for page load
-    window.addEventListener('load', () => {
-      setTimeout(fadeOutPreloader, preloaderDuration);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      setTimeout(fadeOutPreloader, 350);
     }, { once: true });
+  } else {
+    setTimeout(fadeOutPreloader, 350);
   }
+
+  // Hard fallback so slow third-party resources never stall first paint
+  setTimeout(fadeOutPreloader, 800);
 };
 
 // Initialize preloader immediately
@@ -416,32 +435,59 @@ const initApp = () => {
 
   // ══════════════════════════════════════════════════════════
   // LAZY VIDEO LOADER (Ahorro de datos 4G en móvil)
-  // Carga y reproduce videos solo cuando entran cerca del viewport
+  // Carga bajo demanda en móvil/Save-Data al tocar; en desktop solo al entrar en viewport
   // ══════════════════════════════════════════════════════════
   const lazyVideos = document.querySelectorAll('video.lazy-video');
-  if (lazyVideos.length > 0 && 'IntersectionObserver' in window) {
-    const videoObserver = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        const video = entry.target;
-        if (entry.isIntersecting) {
-          const sources = video.querySelectorAll('source[data-src]');
-          let changed = false;
-          sources.forEach((srcEl) => {
-            if (!srcEl.getAttribute('src')) {
-              srcEl.setAttribute('src', srcEl.dataset.src);
-              changed = true;
-            }
-          });
-          if (changed) video.load();
-          const p = video.play();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        } else if (!video.paused) {
-          video.pause();
+  if (lazyVideos.length > 0) {
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    const saveData = Boolean(conn && (conn.saveData || /2g/i.test(conn.effectiveType || '')));
+    const isMobile = window.innerWidth < 768;
+
+    const activateVideo = (video) => {
+      const sources = video.querySelectorAll('source[data-src]');
+      let changed = false;
+      sources.forEach((srcEl) => {
+        if (!srcEl.getAttribute('src')) {
+          srcEl.setAttribute('src', srcEl.dataset.src);
+          changed = true;
         }
       });
-    }, { rootMargin: '200px 0px' });
+      if (changed) video.load();
+      const p = video.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    };
 
-    lazyVideos.forEach((v) => videoObserver.observe(v));
+    if (saveData || isMobile) {
+      lazyVideos.forEach((video) => {
+        const tapTarget =
+          video.closest('.service-video-wrap, .svc-detail-media') ||
+          video.parentElement ||
+          video;
+        tapTarget.addEventListener(
+          'click',
+          () => {
+            activateVideo(video);
+          },
+          { once: true }
+        );
+      });
+    } else if ('IntersectionObserver' in window) {
+      const videoObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            const video = entry.target;
+            if (entry.isIntersecting) {
+              activateVideo(video);
+            } else if (!video.paused) {
+              video.pause();
+            }
+          });
+        },
+        { rootMargin: '40px 0px', threshold: 0.35 }
+      );
+
+      lazyVideos.forEach((v) => videoObserver.observe(v));
+    }
   }
 
 }; // end initApp

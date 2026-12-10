@@ -18,6 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
   async function loadCatalog() {
     const grid = document.getElementById('productGrid');
     const tabs = document.getElementById('menuTabs');
+    if (!grid || !tabs) return;
     
     // Mostrar Skeletons
     grid.innerHTML = Array(4).fill(0).map(() => `
@@ -52,7 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderTabs();
       renderProducts();
     } catch (error) {
-      console.error('Error:', error);
+      console.warn('Catálogo API no disponible:', error && error.message ? error.message : error);
       grid.innerHTML = `
         <div class="error-container">
           <p class="error-msg">⚠️ No pudimos conectar con el servidor.</p>
