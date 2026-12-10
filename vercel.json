@@ -7,6 +7,12 @@
     { "source": "/redoc", "destination": "/api/main.py" },
     { "source": "/openapi.json", "destination": "/api/main.py" }
   ],
+  "crons": [
+    {
+      "path": "/api/keepalive",
+      "schedule": "0 13 * * 1,4"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -1,0 +1,21 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Cada 3 días a las 13:00 UTC (8:00 AM Colombia) para evitar la pausa a los 7 días
+    - cron: "0 13 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping BarrioYa Keep-Alive Endpoint
+        env:
+          TARGET_URL: ${{ vars.PUBLIC_SITE_URL || 'https://barrioya-theta.vercel.app' }}
+        run: |
+          URL="${TARGET_URL%/}/api/keepalive"
+          echo "Pinging $URL ..."
+          RESPONSE=$(curl -fsS --max-time 25 "$URL")
+          echo "Response: $RESPONSE"
+          echo "$RESPONSE" | grep -q '"db_connected":true' || echo "⚠️ Nota: verifica SUPABASE_URL y SUPABASE_ANON_KEY en Vercel si db_connected es false."

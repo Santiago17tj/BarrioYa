@@ -20,6 +20,7 @@ import sys
 import os
 import logging
 import uvicorn
+from datetime import datetime, timezone
 from fastapi import FastAPI
 
 # Asegurar que el directorio actual esté en el path para Vercel
@@ -41,6 +42,7 @@ from routes.pedidos import router as pedidos_router
 from routes.whatsapp import router as whatsapp_router, bot_router
 from routes.auth import router as auth_router
 from routes.analytics import router as analytics_router
+from config import db as db_config
 
 # ── Logging ──
 logging.basicConfig(
@@ -119,6 +121,46 @@ async def health_check():
 async def api_health_check():
     """Health check accesible desde la URL pública (el ingress enruta /api/* al backend)."""
     return {"status": "ok", "app": APP_TITLE, "version": APP_VERSION}
+
+
+@app.get(
+    "/api/keepalive",
+    tags=["Health"],
+    summary="Keep-alive de Supabase (evita pausa automática por inactividad de 7 días)",
+)
+async def supabase_keepalive():
+    """
+    Ejecuta una consulta mínima (SELECT id LIMIT 1) contra Supabase para mantener
+    la base de datos activa y evitar que el plan gratuito la pause tras 7 días.
+    Invocado automáticamente por GitHub Actions y Vercel Cron.
+    """
+    now_iso = datetime.now(timezone.utc).isoformat()
+    client = db_config.supabase_client
+    if not (client and db_config.SUPABASE_AVAILABLE):
+        return {
+            "status": "ok",
+            "db_connected": False,
+            "detail": "Supabase no configurado en este entorno",
+            "timestamp": now_iso,
+        }
+
+    try:
+        res = client.table("comercios").select("id", count="exact").limit(1).execute()
+        logger.info("💚 Keep-alive Supabase OK (%s comercios)", res.count)
+        return {
+            "status": "alive",
+            "db_connected": True,
+            "comercios_count": res.count if res.count is not None else len(res.data or []),
+            "timestamp": now_iso,
+        }
+    except Exception as e:
+        logger.error("❌ Error en keep-alive de Supabase: %s", e)
+        return {
+            "status": "degraded",
+            "db_connected": False,
+            "error": str(e)[:200],
+            "timestamp": now_iso,
+        }
 
 
 # ═══════════════════════════════════════════

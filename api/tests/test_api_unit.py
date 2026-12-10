@@ -101,9 +101,10 @@ class FakeQuery:
         rows = self._rows_provider(self._table_name)
         if self._op == "select":
             matched = [dict(r) for r in rows if self._matches(r)]
+            total = len(matched)
             if self._limit is not None:
                 matched = matched[: self._limit]
-            return SimpleNamespace(data=matched, count=len(matched))
+            return SimpleNamespace(data=matched, count=total)
         if self._op == "insert":
             items = self._payload if isinstance(self._payload, list) else [self._payload]
             inserted = []
@@ -640,6 +641,29 @@ def test_yellow_pages_nearby_api_and_bot_location(client, monkeypatch):
     assert q3.status_code == 200
     top_ids = [b["id"] for b in q3.json()["nearby_businesses"][:2]]
     assert set(top_ids) == {"panaderia", "mascotas"}
+
+
+def test_supabase_keepalive_endpoint(client, monkeypatch):
+    from config import db as db_config
+
+    # 1. Without Supabase configured -> returns ok with db_connected=False
+    monkeypatch.setattr(db_config, "supabase_client", None)
+    monkeypatch.setattr(db_config, "SUPABASE_AVAILABLE", False)
+    r_off = client.get("/api/keepalive")
+    assert r_off.status_code == 200
+    assert r_off.json()["db_connected"] is False
+
+    # 2. With Supabase connected -> queries comercios and returns status=alive
+    fake_db = FakeSupabase({"comercios": [{"id": "panaderia"}, {"id": "tienda"}]})
+    monkeypatch.setattr(db_config, "supabase_client", fake_db)
+    monkeypatch.setattr(db_config, "SUPABASE_AVAILABLE", True)
+    r_on = client.get("/api/keepalive")
+    assert r_on.status_code == 200
+    body = r_on.json()
+    assert body["status"] == "alive"
+    assert body["db_connected"] is True
+    assert body["comercios_count"] == 2
+
 
 
 
