@@ -253,7 +253,49 @@ const initApp = () => {
       submitBtn.disabled = true;
       submitBtn.innerHTML = '<span class="spinner"></span> Enviando...';
 
-      // If using Formspree
+      const API_BASE = window.API_BASE_URL || '';
+      const bizName = (document.getElementById('businessName')?.value || '').trim();
+      const bizType = (document.getElementById('businessType')?.value || '').trim();
+      const contactName = (document.getElementById('contactName')?.value || '').trim();
+      const phone = (document.getElementById('phone')?.value || '').trim();
+      const neighborhood = (document.getElementById('neighborhood')?.value || '').trim();
+      const waChoice = affiliationForm.querySelector('input[name="whatsappBusiness"]:checked')?.value === 'si';
+      const message = (document.getElementById('message')?.value || '').trim();
+
+      let submitted = false;
+      try {
+        const apiResp = await fetch(`${API_BASE}/api/afiliaciones`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            business_name: bizName,
+            business_type: bizType,
+            contact_name: contactName,
+            phone,
+            neighborhood,
+            whatsapp_business: waChoice,
+            message: message || null,
+          }),
+        });
+        if (apiResp.ok) {
+          submitted = true;
+          if (typeof window.barrioyaTrack === 'function') {
+            window.barrioyaTrack('affiliation_submitted', {
+              business_type: bizType,
+              neighborhood,
+            });
+          }
+        }
+      } catch (apiErr) {
+        console.warn('[afiliaciones] API fallback:', apiErr);
+      }
+
+      if (submitted) {
+        showSuccess();
+        return;
+      }
+
+      // Fallback Formspree si el backend no estuviera disponible
       const action = affiliationForm.getAttribute('action');
       if (action && action.includes('formspree')) {
         try {
@@ -268,23 +310,22 @@ const initApp = () => {
 
           if (response.ok) {
             showSuccess();
-          } else {
-            const data = await response.json();
-            throw new Error(data.error || 'Error al enviar el formulario');
+            return;
           }
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.error || 'Error al enviar el formulario');
         } catch (error) {
           console.error('Formspree error:', error);
           alert('Hubo un problema al enviar tu solicitud. Por favor intenta de nuevo o contáctanos por WhatsApp.');
           submitBtn.disabled = false;
           submitBtn.innerHTML = originalBtnText;
+          return;
         }
-        return;
       }
 
-      // Fallback: show success modal simulado
-      setTimeout(() => {
-          showSuccess();
-      }, 1000);
+      alert('No pudimos enviar tu solicitud en este momento. Escríbenos por WhatsApp para activarte de inmediato.');
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = originalBtnText;
 
       function showSuccess() {
         if (successModal) {

@@ -42,6 +42,7 @@ from routes.pedidos import router as pedidos_router
 from routes.whatsapp import router as whatsapp_router, bot_router
 from routes.auth import router as auth_router
 from routes.analytics import router as analytics_router
+from routes.afiliaciones import router as afiliaciones_router
 from config import db as db_config
 
 # ── Logging ──
@@ -86,6 +87,7 @@ app.include_router(whatsapp_router)
 app.include_router(bot_router)
 app.include_router(auth_router)
 app.include_router(analytics_router)
+app.include_router(afiliaciones_router)
 
 
 # ═══════════════════════════════════════════

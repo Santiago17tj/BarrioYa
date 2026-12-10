@@ -10,6 +10,7 @@ Ejecuta en el **SQL Editor** de Supabase (en orden, si aún no se aplicaron):
 1. `supabase/migrations/001_initial_schema.sql` (tablas base `comercios`, `productos`, `pedidos`, `clientes`).
 2. `supabase/migrations/002_auth_tables.sql` (tablas `usuarios_admin`, `tokens_revocados`).
 3. `supabase/migrations/003_comercios_geo.sql` (columnas GPS `lat`, `lng`, `zona`, `direccion`, `horario`, `telefono` en `comercios`).
+4. `supabase/migrations/004_sessions_affiliations_payments.sql` (tablas `bot_sesiones`, `solicitudes_afiliacion` y columnas `estado_pago`, `referencia_pago` en `pedidos`).
 
 > **Importante de seguridad:** Rota las contraseñas por defecto de `usuarios_admin` inmediatamente después de migrar (`admin@barrioya.co` y cuentas de comercios demo) y asegúrate de tener habilitado **Row Level Security (RLS)** con políticas apropiadas.
 
@@ -41,6 +42,8 @@ Configura estas variables en **Vercel → Project Settings → Environment Varia
 ### Pagos en Línea con Wompi (Opcional / cuando actives pasarela)
 - `WOMPI_PUBLIC_KEY`: Llave pública de Wompi (`pub_prod_...`).
 - `WOMPI_INTEGRITY_SECRET`: Secreto de integridad de Wompi (`prod_integrity_...`) usado por `POST /api/pagos/wompi-signature`.
+- `WOMPI_EVENTS_SECRET`: Secreto de eventos de Wompi (`prod_events_...`) para validar webhooks en `POST /api/pagos/wompi-webhook`.
+- En el panel de **Comercios Wompi → Desarrolladores → Eventos**, registra la URL `https://<tu-dominio>/api/pagos/wompi-webhook`.
 
 ---
 

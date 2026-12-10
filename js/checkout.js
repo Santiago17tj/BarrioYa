@@ -273,7 +273,20 @@ function initCheckout() {
           payment_type: selectedMethod,
         });
       }
-      
+
+      // Si el usuario eligió pago digital y Wompi está configurado en servidor, abrir widget
+      let wompiResult = { usedWidget: false };
+      if (selectedMethod !== 'efectivo') {
+        wompiResult = await maybeOpenWompiWidget(
+          API_BASE,
+          orderId,
+          orderData.total || 0,
+          buyerEmail,
+          buyerName,
+          buyerPhone
+        );
+      }
+
       updateAllPayButtons({
         background: '#00C853',
         html: `¡Pedido Confirmado!`
@@ -326,7 +339,11 @@ function initCheckout() {
 
       const successP = document.getElementById('successMessage');
       if (successP) {
-        successP.innerHTML = `Tu pedido <strong>#${orderId}</strong> ha sido confirmado. <br> Abriendo WhatsApp para coordinar tu entrega...`;
+        if (wompiResult.usedWidget) {
+          successP.innerHTML = `Tu pedido <strong>#${orderId}</strong> fue registrado (pago Wompi: <strong>${wompiResult.transactionStatus}</strong>). <br> Ya puedes seguirlo en tiempo real.`;
+        } else {
+          successP.innerHTML = `Tu pedido <strong>#${orderId}</strong> ha sido confirmado. <br> Abriendo WhatsApp para coordinar tu entrega...`;
+        }
       }
 
       const trackingBtn = document.getElementById('successTrackingBtn');
@@ -334,7 +351,7 @@ function initCheckout() {
         trackingBtn.setAttribute('href', `tracking.html?order=${encodeURIComponent(orderId)}`);
       }
 
-      // 3. WhatsApp Deep Link con detalle completo del pedido
+      // 3. WhatsApp Deep Link con detalle completo del pedido (automático salvo cuando pagó por widget Wompi)
       const itemsSummary = (orderData.items || [])
         .map(it => `• ${it.quantity}x ${it.name} (${formatPrice(it.total)})`)
         .join('\n');
@@ -350,10 +367,12 @@ function initCheckout() {
       const waMessage = encodeURIComponent(waLines);
       const waPhone = window.BARYO_PHONE || '573046279171';
       const waURL = `https://wa.me/${waPhone}?text=${waMessage}`;
-      
-      setTimeout(() => {
-        window.open(waURL, '_blank');
-      }, 1500);
+
+      if (!wompiResult.usedWidget) {
+        setTimeout(() => {
+          window.open(waURL, '_blank');
+        }, 1500);
+      }
 
     } catch (error) {
       console.error("Error completo:", error);
@@ -367,39 +386,71 @@ function initCheckout() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
-  // ── Wompi Integration Ready ──
-  // To integrate Wompi:
-  // 1. Get your public key from https://comercios.wompi.co
-  // 2. Add <script src="https://checkout.wompi.co/widget.js"> to the page
-  // 3. Call WidgetCheckout with your configuration:
-  //
-  // const checkout = new WidgetCheckout({
-  //   currency: 'COP',
-  //   amountInCents: 1750000, // $17,500 COP
-  //   reference: 'BY-2026-0429',
-  //   publicKey: 'pub_test_XXXXX',
-  //   redirectUrl: 'https://barrioya.com/tracking.html'
-  // });
-  // checkout.open((result) => {
-  //   const transaction = result.transaction;
-  //   if (transaction.status === 'APPROVED') { /* success */ }
-  // });
+  // ── Wompi Widget Integration (Fase 2) ──
+  function loadWompiWidgetScript() {
+    if (window.WidgetCheckout) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const existing = document.querySelector('script[src*="checkout.wompi.co/widget.js"]');
+      if (existing) {
+        existing.addEventListener('load', () => resolve(Boolean(window.WidgetCheckout)), { once: true });
+        existing.addEventListener('error', () => resolve(false), { once: true });
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = 'https://checkout.wompi.co/widget.js';
+      s.async = true;
+      s.onload = () => resolve(Boolean(window.WidgetCheckout));
+      s.onerror = () => resolve(false);
+      document.head.appendChild(s);
+    });
+  }
 
-  // ── MercadoPago Integration Ready ──
-  // To integrate MercadoPago:
-  // 1. Get your public key from https://www.mercadopago.com.co/developers
-  // 2. Add <script src="https://sdk.mercadopago.com/js/v2">
-  // 3. Create preference on backend, then:
-  //
-  // const mp = new MercadoPago('PUBLIC_KEY');
-  // mp.checkout({
-  //   preference: { id: 'PREFERENCE_ID_FROM_BACKEND' },
-  //   render: { container: '#payment-container', label: 'Pagar' }
-  // });
-  // mp.checkout({
-  //   preference: { id: 'PREFERENCE_ID_FROM_BACKEND' },
-  //   render: { container: '#payment-container', label: 'Pagar' }
-  // });
+  async function maybeOpenWompiWidget(API_BASE, orderId, amountCop, buyerEmail, buyerName, buyerPhone) {
+    try {
+      const res = await fetch(`${API_BASE}/api/pagos/wompi-signature`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reference: orderId,
+          amount_cop: Math.max(1000, Math.round(Number(amountCop) || 0)),
+        }),
+      });
+      if (!res.ok) return { usedWidget: false };
+      const sig = await res.json();
+      if (!sig || !sig.configured) return { usedWidget: false };
+
+      const loaded = await loadWompiWidgetScript();
+      if (!loaded || typeof window.WidgetCheckout !== 'function') {
+        return { usedWidget: false };
+      }
+
+      return await new Promise((resolve) => {
+        const checkout = new window.WidgetCheckout({
+          currency: sig.currency || 'COP',
+          amountInCents: sig.amount_in_cents,
+          reference: sig.reference,
+          publicKey: sig.public_key,
+          signature: { integrity: sig.signature },
+          redirectUrl: `${window.location.origin}/tracking.html?order=${encodeURIComponent(orderId)}`,
+          customerData: {
+            email: buyerEmail || undefined,
+            fullName: buyerName,
+            phoneNumber: String(buyerPhone || '').replace(/\D/g, ''),
+            phoneNumberPrefix: '+57',
+          },
+        });
+        checkout.open((result) => {
+          const status = result && result.transaction && result.transaction.status
+            ? result.transaction.status
+            : 'PENDING';
+          resolve({ usedWidget: true, transactionStatus: status });
+        });
+      });
+    } catch (e) {
+      console.warn('[checkout] Wompi fallback a WhatsApp:', e);
+      return { usedWidget: false };
+    }
+  }
   // ── Success Home Button ──
   const successHomeBtn = document.getElementById('successHomeBtn');
   if (successHomeBtn) {

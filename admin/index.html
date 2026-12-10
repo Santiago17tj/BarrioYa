@@ -26,13 +26,13 @@
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""></script>
 
-  <link rel="stylesheet" href="../css/styles.css?v=67">
-  <link rel="stylesheet" href="admin.css?v=67">
-  <link rel="stylesheet" href="../css/landing-revamp.css?v=67">
+  <link rel="stylesheet" href="../css/styles.css?v=69">
+  <link rel="stylesheet" href="admin.css?v=69">
+  <link rel="stylesheet" href="../css/landing-revamp.css?v=69">
 
   <!-- Auth: redirige a login.html si no hay sesión válida -->
-  <script src="../js/config.js?v=67"></script>
-  <script src="../js/auth.js?v=67"></script>
+  <script src="../js/config.js?v=69"></script>
+  <script src="../js/auth.js?v=69"></script>
   <script>
     if (!window.barrioyaAuth.isAuthenticated()) {
       window.location.href = '/admin/login.html';
@@ -61,6 +61,10 @@
       </a>
       <a href="#" class="nav-item" data-section="businesses" id="navBusinesses">
         <span class="nav-icon">🏪</span> Comercios
+      </a>
+      <a href="#" class="nav-item" data-section="affiliations" id="navAffiliations">
+        <span class="nav-icon">📥</span> Solicitudes
+        <span class="nav-badge" id="affiliationsBadge" style="display:none;">0</span>
       </a>
       <a href="#" class="nav-item" data-section="drivers" id="navDrivers">
         <span class="nav-icon">🛵</span> Domiciliarios
@@ -336,6 +340,19 @@
       </div>
     </section>
 
+    <!-- ═══════════════════ AFFILIATIONS SECTION ═══════════════════ -->
+    <section class="content-section" id="sectionAffiliations">
+      <div class="menu-management">
+        <div class="menu-header-row">
+          <h3>📥 Solicitudes de afiliación (afiliados.html)</h3>
+          <span class="section-meta-hint" style="font-size:0.8rem;color:var(--text-secondary);">Convierte leads en comercios activos con 1 clic</span>
+        </div>
+        <div class="affiliations-list" id="affiliationsList">
+          <!-- Filled by JS -->
+        </div>
+      </div>
+    </section>
+
     <!-- ═══════════════════ DRIVERS SECTION ═══════════════════ -->
     <section class="content-section" id="sectionDrivers">
       <div class="drivers-grid" id="driversGrid">
@@ -522,7 +539,7 @@
     </div>
   </main>
 
-  <script src="admin.js?v=67"></script>
-  <script src="../js/custom-cursor.js?v=67"></script>
+  <script src="admin.js?v=69"></script>
+  <script src="../js/custom-cursor.js?v=69"></script>
 </body>
 </html>

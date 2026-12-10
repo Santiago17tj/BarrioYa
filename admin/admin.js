@@ -701,6 +701,67 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ══════════════════════════════
+  // AFFILIATIONS INBOX (Admin)
+  // ══════════════════════════════
+  const navAffiliations = document.getElementById('navAffiliations');
+  if (navAffiliations && !isAdmin) {
+    navAffiliations.style.display = 'none';
+  }
+  let allAffiliations = [];
+  let pendingAffiliationId = null;
+
+  async function loadAffiliations() {
+    const listEl = document.getElementById('affiliationsList');
+    const badgeEl = document.getElementById('affiliationsBadge');
+    if (!isAdmin || !listEl) return;
+
+    try {
+      const resp = await window.barrioyaAuth.authFetch(`${API}/api/afiliaciones`);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      allAffiliations = Array.isArray(data.solicitudes) ? data.solicitudes : [];
+    } catch {
+      allAffiliations = [];
+    }
+
+    const pendingCount = allAffiliations.filter(a => a.estado === 'pendiente').length;
+    if (badgeEl) {
+      badgeEl.textContent = pendingCount;
+      badgeEl.style.display = pendingCount > 0 ? '' : 'none';
+    }
+
+    if (!allAffiliations.length) {
+      listEl.innerHTML = '<div class="admin-empty-box">No hay solicitudes de afiliación todavía.</div>';
+      return;
+    }
+
+    listEl.innerHTML = allAffiliations.map(a => {
+      const cleanPhone = String(a.telefono || '').replace(/\D/g, '');
+      const waPhone = cleanPhone.length === 10 && cleanPhone.startsWith('3') ? `57${cleanPhone}` : cleanPhone;
+      const waMsg = encodeURIComponent(`Hola ${a.nombre_contacto || ''}, te escribimos de BarrioYa por la solicitud de ${a.nombre_negocio || 'tu negocio'} 🚀`);
+      const st = a.estado || 'pendiente';
+      return `
+        <div class="aff-card" data-aff-id="${escapeHtml(a.id)}">
+          <div class="aff-card-top">
+            <div>
+              <div class="aff-card-title">${escapeHtml(a.nombre_negocio)}</div>
+              <div class="aff-card-sub">${escapeHtml(a.tipo_negocio)} · 📍 ${escapeHtml(a.barrio)} · 👤 ${escapeHtml(a.nombre_contacto)} (${escapeHtml(a.telefono)})</div>
+            </div>
+            <span class="aff-status-pill aff-status--${escapeHtml(st)}">${escapeHtml(st)}</span>
+          </div>
+          ${a.mensaje ? `<div class="aff-card-msg">"${escapeHtml(a.mensaje)}"</div>` : ''}
+          <div class="aff-card-actions">
+            ${waPhone ? `<a href="https://wa.me/${encodeURIComponent(waPhone)}?text=${waMsg}" target="_blank" rel="noopener noreferrer" class="board-card-action aff-btn-wa">💬 WhatsApp</a>` : ''}
+            <button type="button" class="board-card-action aff-create-biz-btn" data-aff-id="${escapeHtml(a.id)}">✨ Crear comercio</button>
+            <button type="button" class="board-card-action aff-status-btn" data-aff-id="${escapeHtml(a.id)}" data-status="contactado">📞 Contactado</button>
+            <button type="button" class="menu-card-delete aff-status-btn" data-aff-id="${escapeHtml(a.id)}" data-status="rechazado" title="Rechazar solicitud">✕</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ══════════════════════════════
   // LOAD & RENDER
   // ══════════════════════════════
   async function loadDashboard() {
@@ -721,6 +782,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderAnalyticsExtras(summary);
     renderMenuGrid();
     renderDriversGrid();
+    loadAffiliations();
   }
 
   loadDashboard();
@@ -821,6 +883,7 @@ document.addEventListener('DOMContentLoaded', () => {
         orders: 'Pedidos',
         menu: 'Mi menú',
         businesses: 'Comercios',
+        affiliations: 'Solicitudes',
         drivers: 'Domiciliarios',
         analytics: 'Analítica',
       };
@@ -1004,12 +1067,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 180);
   }
 
-  function openBusinessModal(biz = null) {
+  function openBusinessModal(biz = null, options = {}) {
     if (!businessModal) return;
-    editingBusinessId = biz ? biz.id : null;
-    if (bizModalTitle) bizModalTitle.textContent = biz ? `Editar ${biz.name}` : 'Nuevo comercio afiliado';
+    const isEdit = Boolean(biz && !options.prefillMode);
+    editingBusinessId = isEdit ? biz.id : null;
+    if (bizModalTitle) bizModalTitle.textContent = isEdit ? `Editar ${biz.name}` : 'Nuevo comercio afiliado';
 
-    if (biz) {
+    if (isEdit) {
       bizIdInput.value = biz.id;
       bizIdInput.disabled = true;
       document.getElementById('bizName').value = biz.name || '';
@@ -1023,8 +1087,14 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       businessForm.reset();
       bizIdInput.disabled = false;
-      document.getElementById('bizEmoji').value = '🏪';
-      document.getElementById('bizHours').value = '7:00 AM - 9:00 PM';
+      document.getElementById('bizId').value = (biz && biz.id) || '';
+      document.getElementById('bizName').value = (biz && biz.name) || '';
+      document.getElementById('bizEmoji').value = (biz && biz.emoji) || '🏪';
+      document.getElementById('bizCategory').value = (biz && biz.category) || 'domicilios';
+      document.getElementById('bizZone').value = (biz && biz.zone) || '';
+      document.getElementById('bizAddress').value = (biz && biz.address) || '';
+      document.getElementById('bizHours').value = (biz && biz.hours) || '7:00 AM - 9:00 PM';
+      document.getElementById('bizPhone').value = (biz && biz.phone) || '';
       if (bizOwnerFields) bizOwnerFields.style.display = isAdmin ? '' : 'none';
     }
 
@@ -1126,6 +1196,18 @@ document.addEventListener('DOMContentLoaded', () => {
           throw new Error(err.detail || 'No se pudo guardar el comercio');
         }
 
+        if (pendingAffiliationId && !editingBusinessId) {
+          try {
+            await window.barrioyaAuth.authFetch(`${API}/api/afiliaciones/${encodeURIComponent(pendingAffiliationId)}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: 'aprobado' }),
+            });
+            pendingAffiliationId = null;
+            loadAffiliations();
+          } catch {}
+        }
+
         hideBusinessModal();
         showToast('Comercio guardado', basePayload.name);
         await renderMenuGrid();
@@ -1134,6 +1216,57 @@ document.addEventListener('DOMContentLoaded', () => {
       } finally {
         saveBusinessBtn.disabled = false;
         saveBusinessBtn.textContent = origText;
+      }
+    });
+  }
+
+  const affiliationsListEl = document.getElementById('affiliationsList');
+  if (affiliationsListEl) {
+    affiliationsListEl.addEventListener('click', async (e) => {
+      const createBtn = e.target.closest('.aff-create-biz-btn');
+      if (createBtn) {
+        const aff = allAffiliations.find(a => a.id === createBtn.dataset.affId);
+        if (!aff) return;
+        pendingAffiliationId = aff.id;
+        const slug = String(aff.nombre_negocio || 'comercio')
+          .toLowerCase()
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '')
+          .slice(0, 28) || 'comercio';
+        const rawDigits = String(aff.telefono || '').replace(/\D/g, '');
+        const normPhone = rawDigits.length === 10 && rawDigits.startsWith('3') ? `57${rawDigits}` : rawDigits;
+        const catMap = { paseador: 'mascotas', mandadero: 'mandados', tecnico: 'tecnicos', tutor: 'tecnicos' };
+        openBusinessModal(
+          {
+            id: slug,
+            name: aff.nombre_negocio || '',
+            category: catMap[aff.tipo_negocio] || 'domicilios',
+            zone: aff.barrio || 'Bucaramanga',
+            phone: normPhone,
+          },
+          { prefillMode: true }
+        );
+        return;
+      }
+
+      const statusBtn = e.target.closest('.aff-status-btn');
+      if (statusBtn && !statusBtn.disabled) {
+        const affId = statusBtn.dataset.affId;
+        const nextStatus = statusBtn.dataset.status;
+        statusBtn.disabled = true;
+        try {
+          const resp = await window.barrioyaAuth.authFetch(`${API}/api/afiliaciones/${encodeURIComponent(affId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: nextStatus }),
+          });
+          if (!resp.ok) throw new Error('Error actualizando solicitud');
+          showToast('Solicitud actualizada', `${affId} → ${nextStatus}`);
+          await loadAffiliations();
+        } catch (err) {
+          showToast('Error', err.message || 'No se pudo actualizar');
+          statusBtn.disabled = false;
+        }
       }
     });
   }

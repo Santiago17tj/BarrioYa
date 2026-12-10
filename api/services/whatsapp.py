@@ -123,6 +123,49 @@ def _calc_delivery(cart: list[dict]) -> int:
     return DELIVERY_FEE if any(not _is_service(it) for it in cart) else 0
 
 
+def _load_session_from_db(session_id: str) -> dict[str, Any] | None:
+    if not supabase_client or not session_id:
+        return None
+    try:
+        res = (
+            supabase_client.table("bot_sesiones")
+            .select("data")
+            .eq("session_id", session_id)
+            .limit(1)
+            .execute()
+        )
+        if res.data and isinstance(res.data[0].get("data"), dict):
+            return dict(res.data[0]["data"])
+    except Exception as e:
+        logger.debug("Sesión DB no disponible (%s): %s", session_id, e)
+    return None
+
+
+def _save_session_to_db(session_id: str, sess: dict[str, Any]) -> None:
+    if not supabase_client or not session_id:
+        return
+    try:
+        payload_data = dict(sess)
+        now_iso = datetime.now(timezone.utc).isoformat()
+        existing = (
+            supabase_client.table("bot_sesiones")
+            .select("session_id")
+            .eq("session_id", session_id)
+            .limit(1)
+            .execute()
+        )
+        if existing.data:
+            supabase_client.table("bot_sesiones").update(
+                {"data": payload_data, "updated_at": now_iso}
+            ).eq("session_id", session_id).execute()
+        else:
+            supabase_client.table("bot_sesiones").insert(
+                {"session_id": session_id, "data": payload_data, "updated_at": now_iso}
+            ).execute()
+    except Exception as e:
+        logger.debug("No se pudo persistir sesión DB (%s): %s", session_id, e)
+
+
 def _get_session(session_id: str) -> dict[str, Any]:
     now = time.time()
     # Limpiar sesiones vencidas si hay muchas
@@ -133,18 +176,22 @@ def _get_session(session_id: str) -> dict[str, Any]:
 
     sess = _sessions.get(session_id)
     if not sess or (now - sess.get("updated_at", 0) > SESSION_TTL_SECONDS):
-        sess = {
-            "state": "WELCOME",
-            "business": None,
-            "cart": [],
-            "address": "",
-            "payment_method": "",
-            "pending_order_id": None,
-            "last_order_id": None,
-            "user_location": None,
-            "pending_nearby_query": None,
-            "updated_at": now,
-        }
+        db_sess = _load_session_from_db(session_id)
+        if db_sess and (now - float(db_sess.get("updated_at", 0)) <= SESSION_TTL_SECONDS):
+            sess = db_sess
+        else:
+            sess = {
+                "state": "WELCOME",
+                "business": None,
+                "cart": [],
+                "address": "",
+                "payment_method": "",
+                "pending_order_id": None,
+                "last_order_id": None,
+                "user_location": None,
+                "pending_nearby_query": None,
+                "updated_at": now,
+            }
         _sessions[session_id] = sess
     sess["updated_at"] = now
     return sess
@@ -152,6 +199,11 @@ def _get_session(session_id: str) -> dict[str, Any]:
 
 def reset_session(session_id: str) -> None:
     _sessions.pop(session_id, None)
+    if supabase_client and session_id:
+        try:
+            supabase_client.table("bot_sesiones").delete().eq("session_id", session_id).execute()
+        except Exception:
+            pass
 
 
 def extract_message_data(payload: dict) -> dict | None:
@@ -818,8 +870,27 @@ async def handle_bot_turn(
 ) -> dict[str, Any]:
     """
     Procesa un turno conversacional completo (usado por /api/bot/chat y /api/webhook/whatsapp).
-    Soporta ubicación GPS nativa, directorio cercano (Páginas Amarillas), NLP, pagos y pedidos reales.
+    Soporta ubicación GPS nativa, directorio cercano (Páginas Amarillas), NLP, pagos y pedidos reales,
+    persistiendo la sesión en Supabase cuando está conectado.
     """
+    result = await _handle_bot_turn_inner(
+        session_id,
+        message_text,
+        sender_name=sender_name,
+        location=location,
+    )
+    sess = _sessions.get(session_id)
+    if sess is not None:
+        _save_session_to_db(session_id, sess)
+    return result
+
+
+async def _handle_bot_turn_inner(
+    session_id: str,
+    message_text: str,
+    sender_name: str = "Vecino",
+    location: dict | None = None,
+) -> dict[str, Any]:
     raw = (message_text or "").strip()
     clean = _norm(raw)
     sess = _get_session(session_id)
@@ -1514,4 +1585,73 @@ async def notify_merchant_new_order(order_summary: dict, comercio_id: str) -> bo
         return await send_whatsapp_message(target_phone, msg)
     except Exception as e:
         logger.warning("Error enviando alerta al comercio: %s", e)
+        return False
+
+
+def _normalize_co_phone(raw_phone: str) -> str:
+    digits = re.sub(r"\D", "", str(raw_phone or ""))
+    if len(digits) == 10 and digits.startswith("3"):
+        return f"57{digits}"
+    return digits
+
+
+async def notify_customer_order_status(order_summary: dict, new_status: str) -> bool:
+    """
+    Envía actualización por WhatsApp al cliente cuando cambia el estado de su pedido
+    (preparando, en_camino, entregado, cancelado). Nunca propaga excepciones.
+    """
+    status_copy = {
+        "preparando": "👨‍🍳 *¡Tu pedido se está preparando!*",
+        "enviado": "🛵 *¡Tu domiciliario va en camino!*",
+        "en_camino": "🛵 *¡Tu domiciliario va en camino!*",
+        "entregado": "✅ *¡Pedido entregado!* Gracias por apoyar al comercio de tu barrio.",
+        "cancelado": "❌ *Tu pedido fue cancelado.* Escríbenos si necesitas ayuda o quieres volver a pedir.",
+    }
+    norm_status = str(new_status or "").strip().lower()
+    headline = status_copy.get(norm_status)
+    if not headline:
+        return False
+
+    try:
+        raw_phone = (
+            order_summary.get("telefono_cliente")
+            or (order_summary.get("datos_cliente") or {}).get("phone")
+            or (order_summary.get("customer") or {}).get("phone")
+            or ""
+        )
+        target_phone = _normalize_co_phone(raw_phone)
+        if len(target_phone) < 10:
+            return False
+
+        order_id = order_summary.get("order_id") or order_summary.get("id") or ""
+        biz_name = order_summary.get("business") or order_summary.get("id_comercio") or "BarrioYa"
+        msg = (
+            f"{headline}\n\n"
+            f"📦 *Pedido:* #{order_id}\n"
+            f"🏪 *Comercio:* {biz_name}\n"
+            f"🗺️ Sigue tu pedido en vivo:\n{PUBLIC_SITE_URL}/tracking.html?order={order_id}"
+        )
+        return await send_whatsapp_message(target_phone, msg)
+    except Exception as e:
+        logger.warning("Error enviando notificación de estado al cliente: %s", e)
+        return False
+
+
+async def notify_admin_new_affiliation(lead: dict) -> bool:
+    """Notifica por WhatsApp al administrador cuando un comercio solicita afiliarse."""
+    try:
+        target_phone = _normalize_co_phone(ADMIN_ALERT_PHONE or "")
+        if len(target_phone) < 10:
+            return False
+        msg = (
+            f"🏪 *Nueva solicitud de afiliación*\n"
+            f"• *Negocio:* {lead.get('nombre_negocio', '')} ({lead.get('tipo_negocio', '')})\n"
+            f"• *Contacto:* {lead.get('nombre_contacto', '')}\n"
+            f"• *Tel:* {lead.get('telefono', '')}\n"
+            f"• *Sector:* {lead.get('barrio', '')}\n\n"
+            f"Revísala en el panel 👉 {PUBLIC_SITE_URL}/admin/"
+        )
+        return await send_whatsapp_message(target_phone, msg)
+    except Exception as e:
+        logger.warning("Error enviando alerta de afiliación: %s", e)
         return False

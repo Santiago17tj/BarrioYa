@@ -4,17 +4,18 @@ POST /api/pedidos — Recibe y valida el JSON generado por CartManager.
 """
 
 import hashlib
+import hmac
 import logging
 import re
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from auth.dependencies import AuthUser, require_roles
 from models.pedidos import OrderCreate, OrderResponse, OrderStatusUpdate
 from config.db import supabase_client, SUPABASE_AVAILABLE
-from config.settings import DELIVERY_FEE, WOMPI_INTEGRITY_SECRET, WOMPI_PUBLIC_KEY
+from config.settings import DELIVERY_FEE, WOMPI_EVENTS_SECRET, WOMPI_INTEGRITY_SECRET, WOMPI_PUBLIC_KEY
 from data.catalogo_seed import CATALOG
-from services.whatsapp import notify_merchant_new_order
+from services.whatsapp import notify_customer_order_status, notify_merchant_new_order
 
 logger = logging.getLogger("barrioya.pedidos")
 
@@ -256,6 +257,26 @@ async def list_pedidos(
     return orders_store
 
 
+def _business_name(comercio_id: str) -> str:
+    if supabase_client and SUPABASE_AVAILABLE and comercio_id:
+        try:
+            res_b = (
+                supabase_client.table("comercios")
+                .select("nombre")
+                .eq("id", comercio_id)
+                .limit(1)
+                .execute()
+            )
+            if res_b.data:
+                return res_b.data[0].get("nombre") or comercio_id
+        except Exception:
+            pass
+    for biz in CATALOG:
+        if biz.id == comercio_id or biz.name.lower() == (comercio_id or "").lower():
+            return biz.name
+    return comercio_id
+
+
 @router.get(
     "/pedidos/{order_id}/estado",
     summary="Consultar estado público de un pedido (sin PII)",
@@ -268,25 +289,6 @@ async def get_pedido_estado(order_id: str):
     """
     if not re.fullmatch(r"^BY-\d{8}$", order_id or ""):
         raise HTTPException(status_code=422, detail="Formato de pedido inválido (esperado BY-XXXXXXXX)")
-
-    def _business_name(comercio_id: str) -> str:
-        if supabase_client and SUPABASE_AVAILABLE and comercio_id:
-            try:
-                res_b = (
-                    supabase_client.table("comercios")
-                    .select("nombre")
-                    .eq("id", comercio_id)
-                    .limit(1)
-                    .execute()
-                )
-                if res_b.data:
-                    return res_b.data[0].get("nombre") or comercio_id
-            except Exception:
-                pass
-        for biz in CATALOG:
-            if biz.id == comercio_id or biz.name.lower() == (comercio_id or "").lower():
-                return biz.name
-        return comercio_id
 
     if supabase_client and SUPABASE_AVAILABLE:
         try:
@@ -367,6 +369,7 @@ async def update_pedido_status(
     """
     new_status = update.status
     updated_in_db = False
+    order_info: dict | None = None
 
     # Si es comercio, verificamos que el pedido sea suyo (fail-closed)
     if user.rol == "comercio" and supabase_client and SUPABASE_AVAILABLE:
@@ -395,6 +398,7 @@ async def update_pedido_status(
             res = supabase_client.table("pedidos").update({"estado": new_status}).eq("id", order_id).execute()
             if res.data:
                 updated_in_db = True
+                order_info = dict(res.data[0])
                 logger.info("✅ Estado de pedido %s actualizado a %s en Supabase", order_id, new_status)
             else:
                 logger.warning("⚠️  Pedido %s no encontrado en Supabase, intentando fallback", order_id)
@@ -409,12 +413,24 @@ async def update_pedido_status(
                 raise HTTPException(status_code=403, detail="No autorizado para este pedido")
             order["internal_status"] = new_status
             order["estado"] = new_status
+            if not order_info:
+                order_info = dict(order)
             found = True
             break
 
     # 404 sólo si NO se actualizó en BD ni en memoria
     if not updated_in_db and not found:
         raise HTTPException(status_code=404, detail=f"Pedido {order_id} no encontrado")
+
+    if order_info:
+        await notify_customer_order_status(
+            {
+                **order_info,
+                "order_id": order_id,
+                "business": order_info.get("business") or _business_name(order_info.get("id_comercio") or ""),
+            },
+            new_status,
+        )
 
     return {"status": "success", "order_id": order_id, "new_status": new_status}
 
@@ -448,3 +464,71 @@ async def create_wompi_signature(payload: WompiSignatureRequest):
         "currency": "COP",
         "signature": signature,
     }
+
+
+def _resolve_dotted_path(data: dict, path: str) -> str:
+    cur: object = data
+    for part in path.split("."):
+        if isinstance(cur, dict):
+            cur = cur.get(part)
+        else:
+            return ""
+    return "" if cur is None else str(cur)
+
+
+@router.post(
+    "/pagos/wompi-webhook",
+    summary="Recibe eventos de transacción de Wompi y actualiza el estado de pago",
+    tags=["Pagos"],
+)
+async def wompi_webhook(request: Request):
+    """
+    Valida la firma SHA-256 del evento de Wompi (si WOMPI_EVENTS_SECRET está configurado)
+    y actualiza estado_pago / referencia_pago del pedido correspondiente.
+    """
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Payload JSON inválido")
+
+    data = payload.get("data") or {}
+    tx = data.get("transaction") or {}
+    sig_obj = payload.get("signature") or {}
+    timestamp = payload.get("timestamp") or ""
+
+    if WOMPI_EVENTS_SECRET:
+        props = sig_obj.get("properties") or []
+        concat = "".join(_resolve_dotted_path(data, p) for p in props) + str(timestamp) + WOMPI_EVENTS_SECRET
+        expected = hashlib.sha256(concat.encode("utf-8")).hexdigest().lower()
+        provided = str(sig_obj.get("checksum") or request.headers.get("X-Event-Checksum") or "").strip().lower()
+        if not provided or not hmac.compare_digest(expected, provided):
+            raise HTTPException(status_code=401, detail="Firma Wompi inválida")
+
+    reference = str(tx.get("reference") or "").strip()
+    tx_id = str(tx.get("id") or "").strip()
+    tx_status = str(tx.get("status") or "").strip().upper()
+    if not reference:
+        raise HTTPException(status_code=400, detail="Referencia de transacción faltante")
+
+    if tx_status == "APPROVED":
+        mapped_status = "pagado"
+    elif tx_status in ("DECLINED", "ERROR", "VOIDED"):
+        mapped_status = "rechazado"
+    else:
+        mapped_status = "pendiente"
+
+    if supabase_client and SUPABASE_AVAILABLE:
+        try:
+            supabase_client.table("pedidos").update(
+                {"estado_pago": mapped_status, "referencia_pago": tx_id}
+            ).eq("id", reference).execute()
+        except Exception as e:
+            logger.warning("No se pudo actualizar estado_pago en Supabase (%s): %s", reference, e)
+
+    for order in orders_store:
+        if order.get("order_id") == reference or order.get("id") == reference:
+            order["estado_pago"] = mapped_status
+            order["referencia_pago"] = tx_id
+            break
+
+    return {"ok": True, "reference": reference, "payment_status": mapped_status}

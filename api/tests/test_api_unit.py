@@ -22,11 +22,13 @@ import main as api_main  # noqa: E402
 from auth import dependencies as auth_deps  # noqa: E402
 from auth import jwt_utils  # noqa: E402
 from auth import rate_limit  # noqa: E402
+from routes import afiliaciones as afiliaciones_routes  # noqa: E402
 from routes import analytics as analytics_routes  # noqa: E402
 from routes import auth as auth_routes  # noqa: E402
 from routes import catalogo as catalogo_routes  # noqa: E402
 from routes import pedidos as pedidos_routes  # noqa: E402
 from routes import whatsapp as whatsapp_routes  # noqa: E402
+from services import whatsapp as wa_service  # noqa: E402
 
 
 class FakeQuery:
@@ -148,6 +150,8 @@ def reset_state(monkeypatch):
     monkeypatch.setenv("JWT_SECRET", "test-secret-key-for-barrioya-unit-tests-2026")
     monkeypatch.setenv("JWT_COOKIE_SECURE", "false")
     pedidos_routes.orders_store.clear()
+    afiliaciones_routes.affiliations_store.clear()
+    wa_service._sessions.clear()
     rate_limit._memory_attempts.clear()
     monkeypatch.setattr(catalogo_routes, "supabase_client", None)
     monkeypatch.setattr(pedidos_routes, "supabase_client", None)
@@ -160,6 +164,10 @@ def reset_state(monkeypatch):
     monkeypatch.setattr(rate_limit, "SUPABASE_AVAILABLE", False)
     monkeypatch.setattr(analytics_routes, "supabase_client", None)
     monkeypatch.setattr(analytics_routes, "SUPABASE_AVAILABLE", False)
+    monkeypatch.setattr(afiliaciones_routes, "supabase_client", None)
+    monkeypatch.setattr(afiliaciones_routes, "SUPABASE_AVAILABLE", False)
+    monkeypatch.setattr(wa_service, "supabase_client", None)
+    monkeypatch.setattr(wa_service, "SUPABASE_AVAILABLE", False)
 
 
 @pytest.fixture()
@@ -742,6 +750,7 @@ def test_merchant_order_alert_and_wompi_signature(client, monkeypatch):
     monkeypatch.setattr(pedidos_routes, "supabase_client", fake_db)
     monkeypatch.setattr(pedidos_routes, "SUPABASE_AVAILABLE", True)
     monkeypatch.setattr(wa_service, "supabase_client", fake_db)
+    monkeypatch.setattr(wa_service, "SUPABASE_AVAILABLE", True)
     monkeypatch.setattr(wa_service, "send_whatsapp_message", fake_send_wa)
     monkeypatch.setattr(wa_service, "ADMIN_ALERT_PHONE", "")
 
@@ -771,6 +780,171 @@ def test_merchant_order_alert_and_wompi_signature(client, monkeypatch):
     assert w["currency"] == "COP"
     expected_sig = hashlib.sha256("BY-20000001450000COPsec_test_xyz".encode("utf-8")).hexdigest()
     assert w["signature"] == expected_sig
+
+
+def test_bot_session_persists_in_supabase(client, monkeypatch):
+    fake_db = FakeSupabase({"bot_sesiones": []})
+    monkeypatch.setattr(wa_service, "supabase_client", fake_db)
+    monkeypatch.setattr(wa_service, "SUPABASE_AVAILABLE", True)
+
+    sid = "persist-user-1"
+    r1 = client.post(
+        "/api/bot/chat",
+        json={"session_id": sid, "message": "", "lat": 7.1174, "lng": -73.1135, "location_label": "Cabecera"},
+    )
+    assert r1.status_code == 200
+    assert len(fake_db.tables["bot_sesiones"]) == 1
+
+    r2 = client.post("/api/bot/chat", json={"session_id": sid, "message": "quiero 2 pan de bono"})
+    assert r2.status_code == 200
+    assert len(r2.json()["cart"]["items"]) == 1
+
+    # Simulate serverless cold start: clear RAM cache and verify session restores from DB
+    wa_service._sessions.clear()
+    r3 = client.post("/api/bot/chat", json={"session_id": sid, "message": "mi carrito"})
+    assert r3.status_code == 200
+    body3 = r3.json()
+    assert body3["user_location"]["label"] == "Cabecera"
+    assert len(body3["cart"]["items"]) == 1
+
+
+def test_customer_whatsapp_alert_on_status_update(client, monkeypatch):
+    sent_messages = []
+
+    async def fake_send_wa(to: str, body: str) -> bool:
+        sent_messages.append((to, body))
+        return True
+
+    fake_db = FakeSupabase(
+        {
+            "comercios": [{"id": "panaderia", "nombre": "Panadería Don José", "telefono": "573005556677"}],
+            "pedidos": [],
+        }
+    )
+    monkeypatch.setattr(pedidos_routes, "supabase_client", fake_db)
+    monkeypatch.setattr(pedidos_routes, "SUPABASE_AVAILABLE", True)
+    monkeypatch.setattr(wa_service, "supabase_client", fake_db)
+    monkeypatch.setattr(wa_service, "SUPABASE_AVAILABLE", True)
+    monkeypatch.setattr(wa_service, "send_whatsapp_message", fake_send_wa)
+
+    # 1. Create order (notifies merchant -> 1 msg)
+    r_create = client.post("/api/pedidos", json=_valid_product_order("BY-30000001"))
+    assert r_create.status_code == 200
+    assert len(sent_messages) == 1
+
+    # 2. Update status to enviado -> notifies customer phone normalized to 573046279171
+    admin_headers = {"Authorization": f"Bearer {_make_token(rol='admin')}"}
+    r_patch = client.patch(
+        "/api/pedidos/BY-30000001",
+        json={"status": "enviado"},
+        headers=admin_headers,
+    )
+    assert r_patch.status_code == 200
+    assert len(sent_messages) == 2
+    cust_phone, cust_body = sent_messages[1]
+    assert cust_phone == "573046279171"
+    assert "BY-30000001" in cust_body
+    assert "tracking.html?order=BY-30000001" in cust_body
+
+
+def test_wompi_webhook_checksum_and_payment_update(client, monkeypatch):
+    fake_db = FakeSupabase(
+        {
+            "pedidos": [
+                {"id": "BY-40000001", "id_comercio": "panaderia", "estado": "recibido", "estado_pago": "pendiente"}
+            ]
+        }
+    )
+    monkeypatch.setattr(pedidos_routes, "supabase_client", fake_db)
+    monkeypatch.setattr(pedidos_routes, "SUPABASE_AVAILABLE", True)
+    monkeypatch.setattr(pedidos_routes, "WOMPI_EVENTS_SECRET", "evt_secret_2026")
+
+    tx = {"id": "tx-wompi-99", "status": "APPROVED", "reference": "BY-40000001", "amount_in_cents": 450000}
+    ts = 1765380000
+    props = ["transaction.id", "transaction.status", "transaction.amount_in_cents"]
+    raw_sig = f"{tx['id']}{tx['status']}{tx['amount_in_cents']}{ts}evt_secret_2026"
+    valid_checksum = hashlib.sha256(raw_sig.encode("utf-8")).hexdigest()
+
+    # 1. Invalid checksum -> 401
+    r_bad = client.post(
+        "/api/pagos/wompi-webhook",
+        json={
+            "event": "transaction.updated",
+            "data": {"transaction": tx},
+            "signature": {"properties": props, "checksum": "bad-checksum"},
+            "timestamp": ts,
+        },
+    )
+    assert r_bad.status_code == 401
+
+    # 2. Valid checksum -> 200 and updates estado_pago='pagado'
+    r_ok = client.post(
+        "/api/pagos/wompi-webhook",
+        json={
+            "event": "transaction.updated",
+            "data": {"transaction": tx},
+            "signature": {"properties": props, "checksum": valid_checksum},
+            "timestamp": ts,
+        },
+    )
+    assert r_ok.status_code == 200
+    assert r_ok.json()["payment_status"] == "pagado"
+    assert fake_db.tables["pedidos"][0]["estado_pago"] == "pagado"
+    assert fake_db.tables["pedidos"][0]["referencia_pago"] == "tx-wompi-99"
+
+
+def test_affiliations_public_submit_and_admin_management(client, monkeypatch):
+    sent_alerts = []
+
+    async def fake_send_wa(to: str, body: str) -> bool:
+        sent_alerts.append((to, body))
+        return True
+
+    fake_db = FakeSupabase({"solicitudes_afiliacion": []})
+    monkeypatch.setattr(afiliaciones_routes, "supabase_client", fake_db)
+    monkeypatch.setattr(afiliaciones_routes, "SUPABASE_AVAILABLE", True)
+    monkeypatch.setattr(wa_service, "send_whatsapp_message", fake_send_wa)
+    monkeypatch.setattr(wa_service, "ADMIN_ALERT_PHONE", "573001119999")
+
+    # 1. Public submission -> 201 + admin WA alert
+    r_post = client.post(
+        "/api/afiliaciones",
+        json={
+            "business_name": "Asadero El Barrio",
+            "business_type": "restaurante",
+            "contact_name": "Carlos Ruiz",
+            "phone": "3045554433",
+            "neighborhood": "Cabecera",
+            "whatsapp_business": True,
+            "message": "Queremos vender por WhatsApp",
+        },
+    )
+    assert r_post.status_code == 201
+    solicitud = r_post.json()["solicitud"]
+    assert solicitud["estado"] == "pendiente"
+    assert len(fake_db.tables["solicitudes_afiliacion"]) == 1
+    assert len(sent_alerts) == 1
+    assert sent_alerts[0][0] == "573001119999"
+    assert "Asadero El Barrio" in sent_alerts[0][1]
+
+    # 2. Comercio role gets 403, admin gets 200
+    comercio_headers = {"Authorization": f"Bearer {_make_token(rol='comercio', id_comercio='panaderia')}"}
+    admin_headers = {"Authorization": f"Bearer {_make_token(rol='admin')}"}
+    assert client.get("/api/afiliaciones", headers=comercio_headers).status_code == 403
+
+    r_list = client.get("/api/afiliaciones", headers=admin_headers)
+    assert r_list.status_code == 200
+    assert len(r_list.json()["solicitudes"]) == 1
+
+    # 3. Admin updates status -> 200
+    r_patch = client.patch(
+        f"/api/afiliaciones/{solicitud['id']}",
+        json={"status": "contactado"},
+        headers=admin_headers,
+    )
+    assert r_patch.status_code == 200
+    assert r_patch.json()["solicitud"]["estado"] == "contactado"
+
 
 
 

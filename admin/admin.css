@@ -1426,3 +1426,83 @@ body {
   color: var(--text-secondary, #A1A1AA);
   margin-bottom: 0.65rem;
 }
+
+/* ══════════════ AFFILIATIONS INBOX ══════════════ */
+.affiliations-list {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.admin-empty-box {
+  padding: 2rem;
+  text-align: center;
+  border-radius: 14px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  color: var(--text-secondary, #A1A1AA);
+  font-size: 0.9rem;
+}
+
+.aff-card {
+  background: var(--bg-elevated, #18181B);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 14px;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.aff-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.aff-card-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary, #F8F8F8);
+}
+
+.aff-card-sub {
+  font-size: 0.8rem;
+  color: var(--text-secondary, #A1A1AA);
+  margin-top: 0.2rem;
+}
+
+.aff-card-msg {
+  font-size: 0.82rem;
+  color: var(--text-secondary, #D4D4D8);
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+}
+
+.aff-status-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.aff-status--pendiente { background: rgba(245, 158, 11, 0.16); color: #FBBF24; }
+.aff-status--contactado { background: rgba(59, 130, 246, 0.16); color: #60A5FA; }
+.aff-status--aprobado { background: rgba(0, 200, 83, 0.16); color: #00E676; }
+.aff-status--rechazado { background: rgba(239, 68, 68, 0.16); color: #F87171; }
+
+.aff-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.aff-card-actions .board-card-action {
+  margin-top: 0;
+  width: auto;
+  flex: 0 1 auto;
+  text-decoration: none;
+}
