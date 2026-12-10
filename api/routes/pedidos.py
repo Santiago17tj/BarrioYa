@@ -4,11 +4,14 @@ POST /api/pedidos — Recibe y valida el JSON generado por CartManager.
 """
 
 import logging
+import re
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from auth.dependencies import AuthUser, require_roles
 from models.pedidos import OrderCreate, OrderResponse, OrderStatusUpdate
 from config.db import supabase_client, SUPABASE_AVAILABLE
+from config.settings import DELIVERY_FEE
+from data.catalogo_seed import CATALOG
 
 logger = logging.getLogger("barrioya.pedidos")
 
@@ -16,6 +19,56 @@ router = APIRouter(prefix="/api", tags=["Pedidos"])
 
 # ── Almacenamiento en memoria (fallback local) ──
 orders_store: list[dict] = []
+
+
+def _resolve_business_and_prices(business_name: str) -> tuple[str, dict[str, int]]:
+    """
+    Resuelve el id_comercio y un mapa {nombre_item_lower: precio} para validar
+    precios contra el catálogo oficial (Supabase si está disponible, o CATALOG seed).
+    """
+    target = (business_name or "").strip()
+    target_lower = target.lower()
+
+    if supabase_client and SUPABASE_AVAILABLE:
+        try:
+            lookup = (
+                supabase_client.table("comercios")
+                .select("id")
+                .eq("nombre", target)
+                .limit(1)
+                .execute()
+            )
+            if not lookup.data:
+                lookup = (
+                    supabase_client.table("comercios")
+                    .select("id")
+                    .eq("id", target)
+                    .limit(1)
+                    .execute()
+                )
+            if lookup.data:
+                comercio_id = lookup.data[0]["id"]
+                cat_res = (
+                    supabase_client.table("catalogo")
+                    .select("nombre_item, precio")
+                    .eq("id_comercio", comercio_id)
+                    .execute()
+                )
+                price_map = {
+                    row["nombre_item"].strip().lower(): int(row["precio"])
+                    for row in (cat_res.data or [])
+                    if row.get("nombre_item") is not None and row.get("precio") is not None
+                }
+                return comercio_id, price_map
+        except Exception as e:
+            logger.error("❌ Error resolviendo id_comercio/catálogo en Supabase: %s", e)
+
+    for biz in CATALOG:
+        if biz.name.strip().lower() == target_lower or biz.id.strip().lower() == target_lower:
+            return biz.id, {it.name.strip().lower(): int(it.price) for it in biz.items}
+
+    logger.warning("⚠️  Comercio '%s' no encontrado; usando nombre como id_comercio", target)
+    return target, {}
 
 
 @router.post(
@@ -79,32 +132,38 @@ async def create_pedido(order: OrderCreate):
                 ),
             )
 
+    # ── Validación de integridad: delivery_fee y precios contra catálogo ──
+    has_products = any(item.type == "product" for item in order.items)
+    expected_fee = DELIVERY_FEE if has_products else 0
+    if order.delivery_fee != expected_fee:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Costo de envío no coincide: declarado ${order.delivery_fee:,}, "
+                f"esperado ${expected_fee:,}"
+            ),
+        )
+
+    comercio_id, price_map = _resolve_business_and_prices(order.business)
+    for item in order.items:
+        item_key = item.name.strip().lower()
+        if item_key in price_map and item.unit_price != price_map[item_key]:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Precio del item '{item.name}' no coincide con el catálogo: "
+                    f"declarado ${item.unit_price:,}, oficial ${price_map[item_key]:,}"
+                ),
+            )
+
     # ── Almacenar pedido ──
     order_data = order.model_dump()
+    order_data["id_comercio"] = comercio_id
     order_data["received_at"] = datetime.now(timezone.utc).isoformat()
     order_data["internal_status"] = "received"
 
     if supabase_client and SUPABASE_AVAILABLE:
         try:
-            # FIX: el frontend envía business=NOMBRE ("Panadería Don José"), pero la columna
-            # id_comercio en Supabase es FK al campo id de comercios ("panaderia"). Resolvemos
-            # el nombre → id antes del insert para preservar la integridad referencial.
-            comercio_id = order.business  # fallback al nombre si no lo encontramos
-            try:
-                lookup = (
-                    supabase_client.table("comercios")
-                    .select("id")
-                    .eq("nombre", order.business)
-                    .limit(1)
-                    .execute()
-                )
-                if lookup.data:
-                    comercio_id = lookup.data[0]["id"]
-                else:
-                    logger.warning("⚠️  Comercio '%s' no encontrado en BD; guardando nombre como id_comercio", order.business)
-            except Exception as e:
-                logger.error("❌ Error resolviendo id_comercio: %s", e)
-
             # 1. Insertar orden
             supabase_client.table("pedidos").insert({
                 "id": order.order_id,
@@ -113,7 +172,7 @@ async def create_pedido(order: OrderCreate):
                 "costo_envio": order.delivery_fee,
                 "total": order.total,
                 "estado": "recibido",
-                "datos_cliente": {} # Placeholder para futura info del cliente
+                "datos_cliente": order.customer.model_dump() if order.customer else {},
             }).execute()
             
             # 2. Insertar items
@@ -189,6 +248,100 @@ async def list_pedidos(
     return orders_store
 
 
+@router.get(
+    "/pedidos/{order_id}/estado",
+    summary="Consultar estado público de un pedido (sin PII)",
+    tags=["Pedidos"],
+)
+async def get_pedido_estado(order_id: str):
+    """
+    Endpoint público para que tracking.html consulte el estado real de un pedido
+    sin exponer datos personales del comprador (ni teléfono, ni email, ni dirección).
+    """
+    if not re.fullmatch(r"^BY-\d{8}$", order_id or ""):
+        raise HTTPException(status_code=422, detail="Formato de pedido inválido (esperado BY-XXXXXXXX)")
+
+    def _business_name(comercio_id: str) -> str:
+        if supabase_client and SUPABASE_AVAILABLE and comercio_id:
+            try:
+                res_b = (
+                    supabase_client.table("comercios")
+                    .select("nombre")
+                    .eq("id", comercio_id)
+                    .limit(1)
+                    .execute()
+                )
+                if res_b.data:
+                    return res_b.data[0].get("nombre") or comercio_id
+            except Exception:
+                pass
+        for biz in CATALOG:
+            if biz.id == comercio_id or biz.name.lower() == (comercio_id or "").lower():
+                return biz.name
+        return comercio_id
+
+    if supabase_client and SUPABASE_AVAILABLE:
+        try:
+            res = (
+                supabase_client.table("pedidos")
+                .select("id, id_comercio, subtotal, costo_envio, total, estado, fecha_creacion, pedido_items(nombre_item, cantidad, subtotal)")
+                .eq("id", order_id)
+                .limit(1)
+                .execute()
+            )
+            if res.data:
+                row = res.data[0]
+                com_id = row.get("id_comercio") or ""
+                items = [
+                    {
+                        "name": it.get("nombre_item") or "",
+                        "quantity": it.get("cantidad") or 1,
+                        "subtotal": it.get("subtotal") or 0,
+                    }
+                    for it in (row.get("pedido_items") or [])
+                ]
+                return {
+                    "order_id": row["id"],
+                    "estado": (row.get("estado") or "recibido").lower(),
+                    "id_comercio": com_id,
+                    "business": _business_name(com_id),
+                    "subtotal": row.get("subtotal") or 0,
+                    "delivery_fee": row.get("costo_envio") if row.get("costo_envio") is not None else 0,
+                    "total": row.get("total") or 0,
+                    "created_at": row.get("fecha_creacion"),
+                    "items": items,
+                }
+        except Exception as e:
+            logger.error("❌ Error consultando estado en Supabase: %s", e)
+
+    for o in orders_store:
+        if o.get("order_id") == order_id or o.get("id") == order_id:
+            com_id = o.get("id_comercio") or o.get("business") or ""
+            raw_estado = o.get("estado") or o.get("internal_status") or "recibido"
+            estado_norm = "recibido" if raw_estado == "received" else str(raw_estado).lower()
+            items = [
+                {
+                    "name": it.get("name") or "",
+                    "quantity": it.get("quantity") or 1,
+                    "subtotal": it.get("total") or 0,
+                }
+                for it in (o.get("items") or [])
+            ]
+            return {
+                "order_id": order_id,
+                "estado": estado_norm,
+                "id_comercio": com_id,
+                "business": o.get("business") or _business_name(com_id),
+                "subtotal": o.get("subtotal") or 0,
+                "delivery_fee": o.get("delivery_fee") if o.get("delivery_fee") is not None else 0,
+                "total": o.get("total") or 0,
+                "created_at": o.get("received_at") or o.get("created_at"),
+                "items": items,
+            }
+
+    raise HTTPException(status_code=404, detail=f"Pedido {order_id} no encontrado")
+
+
 @router.patch(
     "/pedidos/{order_id}",
     summary="Actualizar estado de un pedido",
@@ -207,7 +360,7 @@ async def update_pedido_status(
     new_status = update.status
     updated_in_db = False
 
-    # Si es comercio, verificamos que el pedido sea suyo
+    # Si es comercio, verificamos que el pedido sea suyo (fail-closed)
     if user.rol == "comercio" and supabase_client and SUPABASE_AVAILABLE:
         try:
             check = (
@@ -222,7 +375,11 @@ async def update_pedido_status(
         except HTTPException:
             raise
         except Exception as e:
-            logger.warning("No se pudo validar ownership del pedido: %s", e)
+            logger.error("No se pudo validar ownership del pedido: %s", e)
+            raise HTTPException(
+                status_code=503,
+                detail="No se pudo verificar permisos del pedido",
+            )
 
     # 1. Actualizar en Supabase si está disponible
     if supabase_client and SUPABASE_AVAILABLE:
@@ -240,6 +397,8 @@ async def update_pedido_status(
     found = False
     for order in orders_store:
         if order.get("order_id") == order_id or order.get("id") == order_id:
+            if user.rol == "comercio" and order.get("id_comercio") != user.id_comercio:
+                raise HTTPException(status_code=403, detail="No autorizado para este pedido")
             order["internal_status"] = new_status
             order["estado"] = new_status
             found = True

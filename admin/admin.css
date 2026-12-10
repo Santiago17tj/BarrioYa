@@ -112,10 +112,10 @@ body {
 
 .sidebar-brand img,
 .sidebar-logo {
-  width: 28px;
-  height: 28px;
+  width: 110px;
+  height: auto;
   object-fit: contain;
-  filter: brightness(1.1);
+  filter: none;
 }
 
 .sidebar-brand small {
@@ -1174,4 +1174,139 @@ body {
   .kpi-value { font-size: 1.65rem; }
   .topbar-clock { display: none; }
   .orders-board { grid-template-columns: 1fr; }
+}
+
+.board-card-action {
+  margin-top: 0.65rem;
+  width: 100%;
+  padding: 0.45rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 200, 83, 0.35);
+  background: rgba(0, 200, 83, 0.12);
+  color: var(--primary-strong, #00E676);
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.board-card-action:hover:not(:disabled) {
+  background: rgba(0, 200, 83, 0.24);
+  transform: translateY(-1px);
+}
+
+.board-card-action:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+/* ══════════════ MENU MODAL & DELETE ══════════════ */
+.menu-card {
+  position: relative;
+}
+
+.menu-card-delete {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 8px;
+  padding: 0.35rem 0.5rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: background 0.15s ease;
+}
+
+.menu-card-delete:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.25);
+}
+
+.admin-modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(6px);
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.admin-modal-overlay.open {
+  display: flex;
+}
+
+.admin-modal {
+  width: 100%;
+  max-width: 480px;
+  background: var(--bg-surface, #141417);
+  border: 1px solid var(--border, rgba(255,255,255,0.08));
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.admin-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+
+.admin-modal-header h3 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-primary, #F8F8F8);
+}
+
+.admin-modal-close {
+  background: none;
+  border: none;
+  color: var(--text-tertiary, #71717A);
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 0.25rem 0.45rem;
+}
+
+.admin-form-row {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.admin-form-group {
+  flex: 1;
+  margin-bottom: 0.9rem;
+}
+
+.admin-form-group label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary, #A1A1AA);
+  margin-bottom: 0.35rem;
+}
+
+.admin-form-group input,
+.admin-form-group select {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  background: var(--bg-elevated, #1C1C21);
+  border: 1px solid var(--border, rgba(255,255,255,0.1));
+  border-radius: 10px;
+  color: var(--text-primary, #F8F8F8);
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.85rem;
+}
+
+.admin-form-group input:focus,
+.admin-form-group select:focus {
+  outline: none;
+  border-color: var(--primary, #00C853);
+}
+
+.admin-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 1rem;
 }

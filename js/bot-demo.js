@@ -67,7 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
       itemsHtml += `
         <div class="order-card-item">
           <span class="item-qty">${item.cantidad}x</span>
-          <span class="item-name">${item.producto}</span>
+          <span class="item-name">${escapeHtml(item.producto)}</span>
           <span class="item-price">${formatPrice(item.precio)}</span>
         </div>`;
     });
@@ -75,8 +75,8 @@ document.addEventListener('DOMContentLoaded', () => {
     return `
       <div class="premium-order-card">
         <div class="order-card-header">
-          <span class="order-id">${orderData.pedido}</span>
-          <h3>🏠 ${orderData.negocio}</h3>
+          <span class="order-id">${escapeHtml(orderData.pedido)}</span>
+          <h3>🏠 ${escapeHtml(orderData.negocio)}</h3>
         </div>
         
         <div class="order-card-body">
@@ -509,6 +509,21 @@ document.addEventListener('DOMContentLoaded', () => {
     if (text.includes('si') || text.includes('sí') || text.includes('confirmar') || text.includes('dale')) {
       state = 'COMPLETED';
 
+      try {
+        const subtotal = cart.reduce((s, item) => s + item.price * item.qty, 0);
+        const orderId = `BY-${Date.now().toString().slice(-8)}`;
+        localStorage.setItem('barrioya_last_order', JSON.stringify({
+          id: orderId,
+          items: cart.map(i => ({ name: i.name, quantity: i.qty, price: i.price })),
+          subtotal,
+          delivery: 2500,
+          total: subtotal + 2500,
+          shop: selectedBusiness?.name || '',
+          address: deliveryAddress,
+          fecha: new Date().toISOString()
+        }));
+      } catch (e) { /* ignore storage errors */ }
+
       await botReply('🎉 <strong>¡Pedido confirmado!</strong> Tu pedido ha sido enviado al negocio.', 1000, true);
       await botReply('📦 Carlos, tu domiciliario, ya fue asignado y saldrá pronto.', 1200);
 
@@ -574,7 +589,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const orderText = decodeURIComponent(textParam);
 
       // Show the user message as if they typed it
-      addMessage(orderText.replace(/\*/g, '').replace(/\n/g, '<br>'), 'user');
+      addMessage(escapeHtml(orderText.replace(/\*/g, '')).replace(/\n/g, '<br>'), 'user', true);
 
       // Bot processes the order
       await botReply('¡Hola! 👋 Recibí tu pedido. Déjame revisarlo...', 800, true);
@@ -582,7 +597,7 @@ document.addEventListener('DOMContentLoaded', () => {
       // Parse and confirm
       await botReply('✅ <strong>¡Pedido recibido correctamente!</strong><br><br>He registrado todos los artículos de tu orden. Un domiciliario será asignado en los próximos minutos.<br><br>📍 Te enviaremos el <a href="tracking.html" style="color:var(--color-primary)">enlace de seguimiento</a> cuando el domiciliario salga.', 1500, true);
 
-      state = 'CONFIRMED';
+      state = 'COMPLETED';
 
       showQuickReplies([
         { label: '📍 Ver seguimiento', value: 'ver seguimiento' },
@@ -598,15 +613,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
       await botReply('¡Hola! 👋 Veo que ya tienes productos en tu carrito. Déjame preparar tu pedido.', 600, true);
 
-      let cartHtml = `🛒 <strong>Tu pedido de ${cm.businessName}:</strong>\n<ul class="menu-list">`;
+      let cartHtml = `🛒 <strong>Tu pedido de ${escapeHtml(cm.businessName)}:</strong>\n<ul class="menu-list">`;
       let subtotal = 0;
       cm.items.forEach(item => {
         const t = item.price * item.qty;
         subtotal += t;
-        const isService = item.type === 'service';
-        let detail = `${item.emoji} ${item.qty}x ${item.name} — $${t.toLocaleString('es-CO')}`;
-        if (isService && item.schedule) detail += ` 🕐 ${item.schedule}`;
-        if (isService && item.duration) detail += ` ⏱️ ${item.duration}`;
+        const isService = item.type === 'service' || item.type === 'servicio';
+        let detail = `${escapeHtml(item.emoji)} ${item.qty}x ${escapeHtml(item.name)} — $${t.toLocaleString('es-CO')}`;
+        if (isService && item.schedule) detail += ` 🕐 ${escapeHtml(item.schedule)}`;
+        if (isService && item.duration) detail += ` ⏱️ ${escapeHtml(item.duration)}`;
         cartHtml += `<li>${detail}</li>`;
       });
       cartHtml += `</ul>\n<strong>Subtotal: $${subtotal.toLocaleString('es-CO')}</strong>`;

@@ -8,7 +8,7 @@ import hmac
 import hashlib
 import logging
 from fastapi import APIRouter, Query, Request, HTTPException
-from config.settings import WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET
+from config.settings import DEBUG, WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET
 from services.whatsapp import extract_message_data, process_incoming_message
 
 logger = logging.getLogger("barrioya.webhook")
@@ -23,8 +23,11 @@ def _verify_signature(raw_body: bytes, signature_header: str) -> bool:
     (modo desarrollo). En producción SIEMPRE debe estar configurado.
     """
     if not WHATSAPP_APP_SECRET:
-        logger.warning("⚠️  WHATSAPP_APP_SECRET no configurado — firma NO validada (solo dev)")
-        return True
+        if DEBUG:
+            logger.warning("⚠️  WHATSAPP_APP_SECRET no configurado — firma NO validada (solo dev)")
+            return True
+        logger.error("❌ WHATSAPP_APP_SECRET no configurado en producción — rechazando webhook")
+        return False
     if not signature_header or not signature_header.startswith("sha256="):
         return False
     expected = hmac.new(

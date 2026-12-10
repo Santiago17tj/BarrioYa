@@ -3,14 +3,24 @@ BarrioYa — Modelos Pydantic: Pedidos
 Refleja la estructura generada por CartManager.generateOrderJSON() en cart.js.
 """
 
-from pydantic import BaseModel, Field
+from typing import Literal
+from pydantic import BaseModel, Field, field_validator
+
+
+class CustomerInfo(BaseModel):
+    """Datos opcionales del comprador enviados desde checkout."""
+    name: str = ""
+    phone: str = ""
+    email: str = ""
+    payment_method: str = ""
+    address: str = ""
 
 
 class OrderItem(BaseModel):
     """Un item individual dentro de un pedido."""
     name: str
     emoji: str
-    type: str = "product"                  # "product" | "service"
+    type: Literal["product", "service"] = "product"
     quantity: int = Field(ge=1, le=20)
     unit_price: int = Field(ge=0)
     total: int = Field(ge=0)
@@ -19,6 +29,16 @@ class OrderItem(BaseModel):
     duration: str | None = None
     zone: str | None = None
     provider: str | None = None
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def _normalize_type(cls, v: object) -> str:
+        val = str(v or "product").strip().lower()
+        if val in ("servicio", "service"):
+            return "service"
+        if val in ("producto", "product", ""):
+            return "product"
+        return val
 
 
 class OrderCreate(BaseModel):
@@ -33,6 +53,7 @@ class OrderCreate(BaseModel):
     delivery_fee: int = Field(ge=0)
     total: int = Field(ge=0)
     created_at: str                                   # ISO 8601
+    customer: CustomerInfo | None = None
 
 
 class OrderResponse(BaseModel):
@@ -45,4 +66,4 @@ class OrderResponse(BaseModel):
 
 class OrderStatusUpdate(BaseModel):
     """Payload para actualizar el estado de un pedido."""
-    status: str
+    status: Literal["recibido", "preparando", "enviado", "entregado"]

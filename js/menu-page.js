@@ -66,6 +66,15 @@ document.addEventListener('DOMContentLoaded', () => {
     return '$' + price.toLocaleString('es-CO');
   }
 
+  function escapeHtml(str) {
+    return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function isServiceType(type) {
+    const val = String(type || '').trim().toLowerCase();
+    return val === 'service' || val === 'servicio';
+  }
+
   const container = document.getElementById('productGrid');
   if (!container) return;
 
@@ -123,11 +132,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── Tab Rendering ──
   function renderTabs() {
     const tabsHTML = Object.entries(CATALOG).map(([key, biz]) => `
-      <button class="menu-tab ${key === selectedBusiness ? 'active' : ''}" data-biz="${key}">
-        <span class="tab-emoji-icon">${biz.emoji}</span>
+      <button class="menu-tab ${key === selectedBusiness ? 'active' : ''}" data-biz="${escapeHtml(key)}">
+        <span class="tab-emoji-icon">${escapeHtml(biz.emoji)}</span>
         <span class="tab-text-content">
-          <span class="tab-name-title">${biz.name}</span>
-          <span class="tab-zone">${biz.zone}</span>
+          <span class="tab-name-title">${escapeHtml(biz.name)}</span>
+          <span class="tab-zone">${escapeHtml(biz.zone)}</span>
         </span>
       </button>
     `).join('');
@@ -179,7 +188,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     container.innerHTML = filteredItems.map((item) => {
-      const isService = item.type === 'service';
+      const isService = isServiceType(item.type);
       const originalIndex = item.originalIndex;
 
       // Deterministic rating based on item name hash
@@ -213,16 +222,16 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="product-card ${isService ? 'product-card--service' : ''}">
           <div class="product-media-wrapper">
             <div class="product-emoji-backdrop">
-              <span class="product-emoji-3d">${item.emoji}</span>
+              <span class="product-emoji-3d">${escapeHtml(item.emoji)}</span>
             </div>
             ${badgeHTML}
           </div>
           <div class="product-info">
-            <span class="product-merchant-tag">🏪 ${biz.name}</span>
+            <span class="product-merchant-tag">🏪 ${escapeHtml(biz.name)}</span>
             <div class="product-rating">
               <span class="stars-icon">⭐</span> ${score} <span class="reviews-count">(${reviewsCount})</span>
             </div>
-            <h4 class="product-name">${item.name}</h4>
+            <h4 class="product-name">${escapeHtml(item.name)}</h4>
             
             <div class="product-meta-row">
               <span class="product-delivery-time">${isService ? '⚡' : '🛵'} ${waitTime}</span>
@@ -230,13 +239,13 @@ document.addEventListener('DOMContentLoaded', () => {
               <span class="product-delivery-fee">${deliveryFeeLabel}</span>
             </div>
 
-            ${isService && item.provider ? `<p class="product-meta-detail">👤 <strong>Proveedor:</strong> ${item.provider}</p>` : ''}
-            ${isService && item.duration ? `<p class="product-meta-detail">⏱️ <strong>Duración:</strong> ${item.duration}</p>` : ''}
-            ${item.zone ? `<p class="product-meta-detail">📍 <strong>Zona:</strong> ${item.zone}</p>` : ''}
+            ${isService && item.provider ? `<p class="product-meta-detail">👤 <strong>Proveedor:</strong> ${escapeHtml(item.provider)}</p>` : ''}
+            ${isService && item.duration ? `<p class="product-meta-detail">⏱️ <strong>Duración:</strong> ${escapeHtml(item.duration)}</p>` : ''}
+            ${item.zone ? `<p class="product-meta-detail">📍 <strong>Zona:</strong> ${escapeHtml(item.zone)}</p>` : ''}
             <p class="product-price">${formatPrice(item.price)}${isService ? '/servicio' : ''}</p>
           </div>
-          <button class="add-to-cart-btn" id="addBtn_${selectedBusiness}_${originalIndex}"
-            onclick="addProductToCart('${selectedBusiness}', ${originalIndex}, this)">
+          <button class="add-to-cart-btn" id="addBtn_${escapeHtml(selectedBusiness)}_${originalIndex}"
+            onclick="addProductToCart('${escapeHtml(selectedBusiness)}', ${originalIndex}, this)">
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
@@ -375,7 +384,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const item = biz.items[itemIndex];
     if (!item || !window.cartUI) return;
 
-    const isService = item.type === 'service';
+    const isService = isServiceType(item.type);
 
     if (isService) {
       window.cartUI.addService(item, biz.name);

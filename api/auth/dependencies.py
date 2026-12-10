@@ -89,7 +89,10 @@ async def get_current_user(
             raise
         except Exception as e:
             logger.error("Error verificando usuario en BD: %s", e)
-            # Si BD falla, igual aceptamos el JWT (degradación grácil)
+            raise HTTPException(
+                status_code=503,
+                detail="Servicio de autenticación temporalmente no disponible",
+            )
 
     return AuthUser(user_id=user_id, email=email, rol=rol, id_comercio=id_comercio)
 

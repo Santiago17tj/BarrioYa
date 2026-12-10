@@ -142,11 +142,9 @@ async def login(payload: LoginRequest, request: Request, response: Response):
     # ★ Seteamos refresh_token como cookie httpOnly (mitigación XSS)
     _set_refresh_cookie(response, refresh_raw)
 
-    # Por compatibilidad (y para tests CLI con curl) seguimos devolviendo el refresh
-    # en JSON. El frontend NO lo persistirá; usará la cookie.
+    # El refresh_token vive exclusivamente en la cookie httpOnly (no se expone en JSON)
     return TokenResponse(
         access_token=access,
-        refresh_token=refresh_raw,
         expires_in=_access_minutes() * 60,
         user=UserPublic(
             id=user["id"],

@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from auth.dependencies import AuthUser, require_roles
 from config.db import SUPABASE_AVAILABLE, supabase_client
+from config.settings import ALLOW_DEMO_RESET, DEBUG
 
 logger = logging.getLogger("barrioya.analytics")
 router = APIRouter(prefix="/api/analytics", tags=["Analytics"])
@@ -169,6 +170,9 @@ async def reset_demo(user: AuthUser = Depends(require_roles("admin"))):
 
     Solo admin. NO usar en producción con datos reales.
     """
+    if not (DEBUG or ALLOW_DEMO_RESET):
+        raise HTTPException(status_code=403, detail="Reset demo deshabilitado en producción")
+
     if not (supabase_client and SUPABASE_AVAILABLE):
         raise HTTPException(status_code=503, detail="BD no disponible")
 

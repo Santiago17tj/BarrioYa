@@ -41,7 +41,7 @@
       align-items: center;
       margin-bottom: 1.75rem;
     }
-    .login-logo img { width: 72px; height: 72px; border-radius: 16px; margin-bottom: 0.75rem; }
+    .login-logo img { width: 160px; height: auto; border-radius: 8px; margin-bottom: 0.75rem; }
     .login-logo h1 {
       font-size: 1.5rem;
       font-weight: 700;
@@ -144,8 +144,7 @@
 
   <main class="login-card" data-testid="login-card">
     <div class="login-logo">
-      <img src="/assets/icon-192.png" alt="BarrioYa">
-      <h1>BarrioYa</h1>
+      <img src="/assets/BarrioYalogo.png" alt="BarrioYa">
       <p class="login-subtitle">Panel de administración</p>
     </div>
 
@@ -170,8 +169,8 @@
     <a href="/index.html" class="back-link" data-testid="back-home-link">← Volver al inicio</a>
   </main>
 
-  <script src="/js/config.js"></script>
-  <script src="/js/auth.js"></script>
+  <script src="/js/config.js?v=62"></script>
+  <script src="/js/auth.js?v=62"></script>
   <script>
     // Si ya hay sesión, redirigir al admin directamente
     if (window.barrioyaAuth.isAuthenticated()) {

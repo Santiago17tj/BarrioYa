@@ -82,6 +82,36 @@ document.addEventListener('DOMContentLoaded', () => {
     return '$' + Math.round(n).toLocaleString('es-CO');
   }
 
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  let toastTimer = null;
+  function showToast(title, msg) {
+    const toast = document.getElementById('toast');
+    const titleEl = document.getElementById('toastTitle');
+    const msgEl = document.getElementById('toastMsg');
+    if (!toast) return;
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+  }
+
+  const toastClose = document.getElementById('toastClose');
+  if (toastClose) {
+    toastClose.addEventListener('click', () => {
+      const toast = document.getElementById('toast');
+      if (toast) toast.classList.remove('show');
+    });
+  }
+
   function animateCounter(el, target, duration = 1500) {
     const startTime = performance.now();
     const startValue = 0;
@@ -115,6 +145,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // ══════════════════════════════
   let charts = {};
   let allOrders = [];
+  let activeTableFilter = 'all';
+  let catalogBusinesses = [];
 
   async function fetchAnalytics() {
     if (!isAdmin) {
@@ -406,18 +438,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     tbody.innerHTML = recent.map(o => {
       const items = (o.pedido_items || []).map(it => `${it.cantidad}× ${it.nombre_item}`).join(', ');
+      const safeItems = escapeHtml(items);
       const fecha = o.fecha_creacion ? new Date(o.fecha_creacion).toLocaleString('es-CO', {
         day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
       }) : '—';
-      const estado = (o.estado || 'recibido').toLowerCase();
+      const rawEstado = (o.estado || 'recibido').toLowerCase();
+      const allowedStatuses = new Set(['recibido', 'preparando', 'enviado', 'entregado']);
+      const safeEstadoClass = allowedStatuses.has(rawEstado) ? rawEstado : 'recibido';
+      const safeEstadoText = escapeHtml(rawEstado);
       return `
         <tr>
-          <td><span class="order-id">${o.id || ''}</span></td>
-          <td>${o.id_comercio || '—'}</td>
-          <td title="${items}">${items.length > 40 ? items.slice(0, 40) + '…' : items || '—'}</td>
+          <td><span class="order-id">${escapeHtml(o.id || '')}</span></td>
+          <td>${escapeHtml(o.id_comercio || '—')}</td>
+          <td title="${safeItems}">${items.length > 40 ? escapeHtml(items.slice(0, 40)) + '…' : safeItems || '—'}</td>
           <td class="order-total">${fmtMoney(o.total || 0)}</td>
-          <td><span class="status-pill status-pill--${estado}">${estado}</span></td>
-          <td style="font-family:'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--text-tertiary);">${fecha}</td>
+          <td><span class="status-pill status-pill--${safeEstadoClass}">${safeEstadoText}</span></td>
+          <td style="font-family:'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--text-tertiary);">${escapeHtml(fecha)}</td>
         </tr>`;
     }).join('');
   }
@@ -434,6 +470,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (s === 'entregado' || s === 'completado') return 'Entregado';
     return null;
   }
+
+  const NEXT_STATUS = {
+    Nuevo: { next: 'preparando', label: '👨‍🍳 Preparar' },
+    Preparando: { next: 'enviado', label: '🛵 Enviar' },
+    Enviado: { next: 'entregado', label: '✅ Entregado' },
+  };
 
   function renderOrdersBoard(orders) {
     const buckets = { Nuevo: [], Preparando: [], Enviado: [], Entregado: [] };
@@ -453,21 +495,24 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      const actionMeta = NEXT_STATUS[key];
       cardsEl.innerHTML = buckets[key].slice(0, 10).map(o => {
         const items = (o.pedido_items || []).map(it => `${it.cantidad}× ${it.nombre_item}`).join(', ');
-        const cliente = (o.datos_cliente && o.datos_cliente.nombre) || o.id_comercio || '—';
+        const cliente = (o.datos_cliente && (o.datos_cliente.name || o.datos_cliente.nombre)) || o.id_comercio || '—';
         const fecha = o.fecha_creacion
           ? new Date(o.fecha_creacion).toLocaleString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
           : '';
+        const orderId = String(o.id || o.order_id || '');
         return `
           <article class="board-card">
             <div class="board-card-head">
-              <span class="board-card-id">${o.id || ''}</span>
+              <span class="board-card-id">${escapeHtml(orderId)}</span>
               <span class="board-card-total">${fmtMoney(o.total || 0)}</span>
             </div>
-            <div class="board-card-customer">${cliente}</div>
-            <div class="board-card-items">${items || 'Sin items'}</div>
-            <div class="board-card-meta">${fecha}</div>
+            <div class="board-card-customer">${escapeHtml(cliente)}</div>
+            <div class="board-card-items">${escapeHtml(items) || 'Sin items'}</div>
+            <div class="board-card-meta">${escapeHtml(fecha)}</div>
+            ${actionMeta && orderId ? `<button class="board-card-action" data-order-id="${escapeHtml(orderId)}" data-next-status="${actionMeta.next}">${actionMeta.label}</button>` : ''}
           </article>`;
       }).join('');
     });
@@ -490,6 +535,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!res.ok) throw new Error('catalogo error');
       const data = await res.json();
       let businesses = data.businesses || [];
+      catalogBusinesses = businesses;
       if (!isAdmin && user.id_comercio) {
         businesses = businesses.filter(b => b.id === user.id_comercio);
       }
@@ -498,16 +544,20 @@ document.addEventListener('DOMContentLoaded', () => {
         grid.innerHTML = '<div class="empty-state-mini">Aún no hay productos en tu menú.</div>';
         return;
       }
-      grid.innerHTML = items.map(it => `
+      grid.innerHTML = items.map(it => {
+        const isService = it.type === 'service' || it.type === 'servicio';
+        return `
         <article class="menu-card">
-          <div class="menu-card-emoji">${it.emoji || '🛍️'}</div>
+          <div class="menu-card-emoji">${escapeHtml(it.emoji || '🛍️')}</div>
           <div class="menu-card-info">
-            <h4>${it.name}</h4>
-            <p class="menu-card-biz">${it._biz}</p>
+            <h4>${escapeHtml(it.name)}</h4>
+            <p class="menu-card-biz">${escapeHtml(it._biz)}</p>
             <p class="menu-card-price">${fmtMoney(it.price || 0)}</p>
           </div>
-          <span class="menu-card-type">${it.type === 'service' ? 'Servicio' : 'Producto'}</span>
-        </article>`).join('');
+          <span class="menu-card-type">${isService ? 'Servicio' : 'Producto'}</span>
+          ${it.id ? `<button type="button" class="menu-card-delete" data-delete-item-id="${escapeHtml(it.id)}" title="Eliminar">🗑️</button>` : ''}
+        </article>`;
+      }).join('');
     } catch (e) {
       grid.innerHTML = '<div class="empty-state-mini">⚠️ No se pudo cargar el menú.</div>';
     }
@@ -601,7 +651,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderHourlyChart(summary);
     renderStatusDonut(summary);
     renderPodium(summary);
-    renderRecentOrders(allOrders);
+    renderRecentOrders(allOrders, activeTableFilter);
     renderOrdersBoard(allOrders);
     renderAnalyticsExtras(summary);
     renderMenuGrid();
@@ -609,6 +659,40 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   loadDashboard();
+
+  // Kanban status transition handler
+  const sectionOrders = document.getElementById('sectionOrders');
+  if (sectionOrders) {
+    sectionOrders.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.board-card-action');
+      if (!btn || btn.disabled) return;
+      const orderId = btn.dataset.orderId;
+      const nextStatus = btn.dataset.nextStatus;
+      if (!orderId || !nextStatus) return;
+
+      btn.disabled = true;
+      const origLabel = btn.textContent;
+      btn.textContent = 'Actualizando...';
+
+      try {
+        const resp = await window.barrioyaAuth.authFetch(`${API}/api/pedidos/${encodeURIComponent(orderId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: nextStatus }),
+        });
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          throw new Error(err.detail || 'Error actualizando estado');
+        }
+        showToast('Pedido actualizado', `${orderId} → ${nextStatus}`);
+        await loadDashboard();
+      } catch (err) {
+        showToast('Error', err.message || 'No se pudo actualizar el pedido');
+        btn.disabled = false;
+        btn.textContent = origLabel;
+      }
+    });
+  }
 
   // Auto-refresh every 30s (sin animación de count-up para no distraer)
   setInterval(async () => {
@@ -626,7 +710,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderHourlyChart(summary);
     renderStatusDonut(summary);
     renderPodium(summary);
-    renderRecentOrders(allOrders);
+    renderRecentOrders(allOrders, activeTableFilter);
     renderOrdersBoard(allOrders);
   }, 30000);
 
@@ -635,7 +719,8 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      renderRecentOrders(allOrders, btn.dataset.filter);
+      activeTableFilter = btn.dataset.filter || 'all';
+      renderRecentOrders(allOrders, activeTableFilter);
     });
   });
 
@@ -663,6 +748,120 @@ document.addEventListener('DOMContentLoaded', () => {
   if (sidebarToggle) {
     sidebarToggle.addEventListener('click', () => {
       document.getElementById('sidebar').classList.toggle('open');
+    });
+  }
+
+  // ══════════════════════════════
+  // MENU CRUD MODAL (POST / DELETE)
+  // ══════════════════════════════
+  const productModal = document.getElementById('productModal');
+  const addProductBtn = document.getElementById('addProductBtn');
+  const closeProductModal = document.getElementById('closeProductModal');
+  const cancelProductModal = document.getElementById('cancelProductModal');
+  const productForm = document.getElementById('productForm');
+  const prodComercioGroup = document.getElementById('prodComercioGroup');
+  const prodComercio = document.getElementById('prodComercio');
+  const saveProductBtn = document.getElementById('saveProductBtn');
+
+  function openProductModal() {
+    if (!productModal || !prodComercio) return;
+    if (isAdmin) {
+      if (prodComercioGroup) prodComercioGroup.style.display = '';
+      prodComercio.innerHTML = catalogBusinesses.length
+        ? catalogBusinesses.map(b => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.name)}</option>`).join('')
+        : '<option value="panaderia">Panadería Don José</option>';
+    } else {
+      if (prodComercioGroup) prodComercioGroup.style.display = 'none';
+      prodComercio.innerHTML = `<option value="${escapeHtml(user.id_comercio || '')}" selected>${escapeHtml(user.id_comercio || '')}</option>`;
+    }
+    productModal.classList.add('open');
+    productModal.setAttribute('aria-hidden', 'false');
+  }
+
+  function hideProductModal() {
+    if (!productModal) return;
+    productModal.classList.remove('open');
+    productModal.setAttribute('aria-hidden', 'true');
+  }
+
+  if (addProductBtn) addProductBtn.addEventListener('click', openProductModal);
+  if (closeProductModal) closeProductModal.addEventListener('click', hideProductModal);
+  if (cancelProductModal) cancelProductModal.addEventListener('click', hideProductModal);
+  if (productModal) {
+    productModal.addEventListener('click', (e) => {
+      if (e.target === productModal) hideProductModal();
+    });
+  }
+
+  if (productForm) {
+    productForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!saveProductBtn) return;
+
+      const id_comercio = isAdmin ? prodComercio.value : (user.id_comercio || '');
+      const payload = {
+        id_comercio,
+        name: document.getElementById('prodName').value.trim(),
+        price: parseInt(document.getElementById('prodPrice').value, 10) || 0,
+        emoji: document.getElementById('prodEmoji').value.trim() || '🛍️',
+        type: document.getElementById('prodType').value,
+        provider: document.getElementById('prodProvider').value.trim() || null,
+        zone: document.getElementById('prodZone').value.trim() || null,
+        duration: document.getElementById('prodDuration').value.trim() || null,
+      };
+
+      saveProductBtn.disabled = true;
+      const origText = saveProductBtn.textContent;
+      saveProductBtn.textContent = 'Guardando...';
+
+      try {
+        const res = await window.barrioyaAuth.authFetch(`${API}/api/catalogo/items`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || 'No se pudo guardar el producto');
+        }
+        productForm.reset();
+        document.getElementById('prodEmoji').value = '🛍️';
+        hideProductModal();
+        showToast('Catálogo actualizado', `Se agregó "${payload.name}"`);
+        await renderMenuGrid();
+      } catch (err) {
+        showToast('Error', err.message || 'No se pudo agregar al menú');
+      } finally {
+        saveProductBtn.disabled = false;
+        saveProductBtn.textContent = origText;
+      }
+    });
+  }
+
+  const menuGrid = document.getElementById('menuGrid');
+  if (menuGrid) {
+    menuGrid.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.menu-card-delete');
+      if (!btn || btn.disabled) return;
+      const itemId = btn.dataset.deleteItemId;
+      if (!itemId) return;
+      if (!confirm('¿Eliminar este ítem del menú?')) return;
+
+      btn.disabled = true;
+      try {
+        const res = await window.barrioyaAuth.authFetch(`${API}/api/catalogo/items/${encodeURIComponent(itemId)}`, {
+          method: 'DELETE',
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || 'No se pudo eliminar');
+        }
+        showToast('Ítem eliminado', 'Se actualizó el catálogo');
+        await renderMenuGrid();
+      } catch (err) {
+        showToast('Error', err.message || 'No se pudo eliminar');
+        btn.disabled = false;
+      }
     });
   }
 });

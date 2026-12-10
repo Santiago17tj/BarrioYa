@@ -7,7 +7,6 @@
 function initCheckout() {
 
   const paymentMethods = document.querySelectorAll('.payment-method');
-  const cardFields = document.getElementById('cardFields');
   const payBtn = document.getElementById('payBtn');
   const checkoutLayout = document.getElementById('checkoutLayout');
   const paymentForm = document.getElementById('paymentForm');
@@ -52,6 +51,10 @@ function initCheckout() {
     return '$' + price.toLocaleString('es-CO');
   }
 
+  function escapeHtml(str) {
+    return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
   window.renderOrderFromCart = renderOrderFromCart;
 
   function resetCheckoutUI() {
@@ -68,7 +71,7 @@ function initCheckout() {
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
         </svg>
-        Pagar
+        Confirmar pedido
       `
     });
   }
@@ -108,13 +111,14 @@ function initCheckout() {
     if (!orderCard) return;
 
     const subtotal = cart.getSubtotal();
+    const deliveryFee = cart.hasProducts() ? CartManager.DELIVERY_FEE : 0;
     const total = cart.getTotal();
 
     // Build items HTML
     const itemsHTML = cart.items.map(item => `
       <div class="checkout-item">
         <div class="item-name">
-          <span class="item-qty">${item.qty}x</span> ${item.emoji} ${item.name}
+          <span class="item-qty">${item.qty}x</span> ${escapeHtml(item.emoji)} ${escapeHtml(item.name)}
         </div>
         <div>${formatPrice(item.price * item.qty)}</div>
       </div>
@@ -123,7 +127,7 @@ function initCheckout() {
     // Render full order card including the sidebar pay button
     orderCard.innerHTML = `
       <h2>🛒 Tu pedido</h2>
-      ${cart.businessName ? `<div class="shop-name">🏪 ${cart.businessName}</div>` : ''}
+      ${cart.businessName ? `<div class="shop-name">🏪 ${escapeHtml(cart.businessName)}</div>` : ''}
       ${itemsHTML}
       <div class="summary-divider"></div>
       <div class="summary-row">
@@ -132,20 +136,20 @@ function initCheckout() {
       </div>
       <div class="summary-row">
         <span>Envío</span>
-        <span>${formatPrice(CartManager.DELIVERY_FEE)}</span>
+        <span>${deliveryFee > 0 ? formatPrice(deliveryFee) : 'Sin costo'}</span>
       </div>
       <div class="summary-row total">
         <span>Total</span>
         <span id="checkoutTotal">${formatPrice(total)}</span>
       </div>
       <div class="delivery-info">
-        📍 Dirección se confirma al pagar
+        📍 Completa tu dirección para coordinar la entrega
       </div>
       <button class="pay-btn pay-btn--sidebar" disabled style="opacity: 0.5; cursor: not-allowed;">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
         </svg>
-        Pagar ${formatPrice(total)}
+        Confirmar pedido ${formatPrice(total)}
       </button>
     `;
 
@@ -156,7 +160,7 @@ function initCheckout() {
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
         </svg>
-        Pagar ${formatPrice(total)}
+        Confirmar pedido ${formatPrice(total)}
       `
     });
   }
@@ -180,42 +184,11 @@ function initCheckout() {
         paymentMethods.forEach(m => m.classList.remove('selected'));
         method.classList.add('selected');
         selectedMethod = method.dataset.method;
-
-        // Show/hide card fields
-        if (cardFields) {
-          if (selectedMethod === 'card') {
-            cardFields.classList.add('show');
-          } else {
-            cardFields.classList.remove('show');
-          }
-        }
       });
     });
   }
 
-  // ── Card Number Formatting ──
-  const cardNumber = document.getElementById('cardNumber');
-  if (cardNumber) {
-    cardNumber.addEventListener('input', (e) => {
-      let value = e.target.value.replace(/\D/g, '');
-      value = value.replace(/(\d{4})(?=\d)/g, '$1 ');
-      e.target.value = value.substring(0, 19);
-    });
-  }
-
-  // ── Expiry Formatting ──
-  const cardExpiry = document.getElementById('cardExpiry');
-  if (cardExpiry) {
-    cardExpiry.addEventListener('input', (e) => {
-      let value = e.target.value.replace(/\D/g, '');
-      if (value.length >= 2) {
-        value = value.substring(0, 2) + '/' + value.substring(2, 4);
-      }
-      e.target.value = value;
-    });
-  }
-
-  // ── Pay Button (Event Delegation) ──
+  // ── Confirm Button (Event Delegation) ──
   document.addEventListener('click', async (e) => {
     const btn = e.target.closest('.pay-btn');
     if (!btn) return;
@@ -225,25 +198,21 @@ function initCheckout() {
 
     const buyerNameEl = document.getElementById('buyerName');
     const buyerPhoneEl = document.getElementById('buyerPhone');
+    const buyerAddressEl = document.getElementById('buyerAddress');
+    const buyerNeighborhoodEl = document.getElementById('buyerNeighborhood');
     const buyerName = buyerNameEl ? buyerNameEl.value.trim() : '';
     const buyerPhone = buyerPhoneEl ? buyerPhoneEl.value.trim() : '';
+    const buyerAddress = buyerAddressEl ? buyerAddressEl.value.trim() : '';
+    const buyerNeighborhood = buyerNeighborhoodEl ? buyerNeighborhoodEl.value.trim() : '';
 
-    if (!buyerName || !buyerPhone) {
-      alert('Por favor completa tu nombre y celular');
+    if (!buyerName || !buyerPhone || !buyerAddress) {
+      alert('Por favor completa tu nombre, celular y dirección de entrega');
       return;
     }
 
-    if (selectedMethod === 'card') {
-      const cardNum = cardNumber ? cardNumber.value.replace(/\s/g, '') : '';
-      const expiry = cardExpiry ? cardExpiry.value : '';
-      const cardCvvEl = document.getElementById('cardCvv');
-      const cvv = cardCvvEl ? cardCvvEl.value : '';
-
-      if (cardNum.length < 13 || !expiry || !cvv) {
-        alert('Por favor completa los datos de la tarjeta');
-        return;
-      }
-    }
+    const fullAddress = buyerNeighborhood
+      ? `${buyerAddress}, ${buyerNeighborhood}`
+      : buyerAddress;
 
     // Estética Premium de Procesamiento en ambos botones
     updateAllPayButtons({
@@ -270,8 +239,18 @@ function initCheckout() {
     const API_BASE = window.API_BASE_URL || '';
 
     try {
+      const buyerEmailEl = document.getElementById('buyerEmail');
+      const buyerEmail = buyerEmailEl ? buyerEmailEl.value.trim() : '';
+
       const orderData = window.cartManager.generateOrderJSON();
       orderData.order_id = orderId;
+      orderData.customer = {
+        name: buyerName,
+        phone: buyerPhone,
+        email: buyerEmail,
+        payment_method: selectedMethod,
+        address: fullAddress,
+      };
       
       const response = await fetch(`${API_BASE}/api/pedidos`, {
         method: 'POST',
@@ -279,7 +258,10 @@ function initCheckout() {
         body: JSON.stringify(orderData)
       });
       
-      if (!response.ok) throw new Error('Error en el servidor');
+      if (!response.ok) {
+        const errBody = await response.json().catch(() => ({}));
+        throw new Error(errBody.detail || 'Error en el servidor');
+      }
       
       const result = await response.json();
       orderId = result.order_id;
@@ -292,21 +274,28 @@ function initCheckout() {
       // Guardar último pedido para tracking
       try {
         const cartSnapshot = window.cartManager.getItems ? window.cartManager.getItems() : (window.cartManager.items || []);
-        const items = cartSnapshot.map(it => ({ name: it.name, quantity: it.quantity, price: it.price }));
-        const subtotal = items.reduce((s, it) => s + (it.price * it.quantity), 0);
+        const items = cartSnapshot.map(it => ({
+          name: it.name,
+          quantity: it.qty ?? it.quantity ?? 1,
+          price: it.price,
+        }));
+        const subtotal = orderData.subtotal ?? items.reduce((s, it) => s + (it.price * it.quantity), 0);
+        const deliveryFee = orderData.delivery_fee ?? 0;
         const lastOrder = {
           id: orderId,
           items,
           subtotal,
-          delivery: orderData.costo_envio || 2500,
-          total: orderData.total || (subtotal + 2500),
-          shop: orderData.shop_name || orderData.id_comercio || '',
+          delivery: deliveryFee,
+          total: orderData.total ?? (subtotal + deliveryFee),
+          shop: orderData.business || window.cartManager.businessName || '',
+          address: fullAddress,
+          customer: orderData.customer,
           fecha: new Date().toISOString()
         };
         localStorage.setItem('barrioya_last_order', JSON.stringify(lastOrder));
       } catch (e) { console.warn('[checkout] no se pudo guardar last_order', e); }
 
-      await new Promise(resolve => setTimeout(resolve, 800));
+      await new Promise(resolve => setTimeout(resolve, 600));
 
       // 1. Limpiar datos
       if (window.limpiarCheckout) {
@@ -329,24 +318,41 @@ function initCheckout() {
 
       const successP = document.getElementById('successMessage');
       if (successP) {
-        successP.innerHTML = `Tu pedido <strong>#${orderId}</strong> ha sido confirmado. <br> Redirigiendo a WhatsApp para seguimiento...`;
+        successP.innerHTML = `Tu pedido <strong>#${orderId}</strong> ha sido confirmado. <br> Abriendo WhatsApp para coordinar tu entrega...`;
       }
 
-      // 3. WhatsApp Deep Link
-      const waMessage = encodeURIComponent(`Hola BarrioYa! 👋 Acabo de realizar mi pedido #${orderId}. ¿Me confirman recepción?`);
+      const trackingBtn = document.getElementById('successTrackingBtn');
+      if (trackingBtn) {
+        trackingBtn.setAttribute('href', `tracking.html?order=${encodeURIComponent(orderId)}`);
+      }
+
+      // 3. WhatsApp Deep Link con detalle completo del pedido
+      const itemsSummary = (orderData.items || [])
+        .map(it => `• ${it.quantity}x ${it.name} (${formatPrice(it.total)})`)
+        .join('\n');
+      const waLines = [
+        `Hola BarrioYa! 👋 Acabo de confirmar el pedido *#${orderId}*`,
+        orderData.business ? `🏪 *Comercio:* ${orderData.business}` : '',
+        itemsSummary ? `\n📦 *Detalle:*\n${itemsSummary}` : '',
+        `\n💰 *Total:* ${formatPrice(orderData.total)}`,
+        `💳 *Pago:* ${selectedMethod.toUpperCase()}`,
+        `👤 *Cliente:* ${buyerName} (${buyerPhone})`,
+        `📍 *Dirección:* ${fullAddress}`,
+      ].filter(Boolean).join('\n');
+      const waMessage = encodeURIComponent(waLines);
       const waPhone = window.BARYO_PHONE || '573046279171';
       const waURL = `https://wa.me/${waPhone}?text=${waMessage}`;
       
       setTimeout(() => {
         window.open(waURL, '_blank');
-      }, 2000);
+      }, 1500);
 
     } catch (error) {
       console.error("Error completo:", error);
-      alert(`❌ Error: ${error.message}. Verifica que el backend esté corriendo en el puerto 8000.`);
+      alert(`❌ Error al procesar el pedido: ${error.message}. Intenta de nuevo en unos segundos.`);
       updateAllPayButtons({
         disabled: false,
-        html: "Reintentar Pago"
+        html: "Reintentar pedido"
       });
     }
 

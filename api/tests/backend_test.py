@@ -10,10 +10,16 @@ import pytest
 import requests
 
 PUBLIC_URL = os.environ.get(
-    "REACT_APP_BACKEND_URL",
-    "https://b2352844-8435-42ef-8479-0901a3243211.preview.emergentagent.com",
+    "BARRIOYA_API_URL",
+    os.environ.get("REACT_APP_BACKEND_URL", "http://localhost:8000"),
 ).rstrip("/")
-LOCAL_URL = "http://localhost:8001"
+LOCAL_URL = os.environ.get("BARRIOYA_LOCAL_URL", "http://localhost:8000").rstrip("/")
+
+if os.environ.get("RUN_LIVE_E2E", "0") != "1":
+    pytest.skip(
+        "Live E2E tests skipped by default (set RUN_LIVE_E2E=1 with running backend+frontend). Use test_api_unit.py for offline tests.",
+        allow_module_level=True,
+    )
 
 
 @pytest.fixture(scope="module")
@@ -94,7 +100,7 @@ VALID_ORDER = {
     "items": [
         {"name": "Pan de bono", "emoji": "🧀", "type": "product",
          "quantity": 3, "unit_price": 1000, "total": 3000},
-        {"name": "Empanada", "emoji": "🥟", "type": "product",
+        {"name": "Empanada de carne", "emoji": "🥟", "type": "product",
          "quantity": 2, "unit_price": 2000, "total": 4000},
     ],
     "subtotal": 7000,

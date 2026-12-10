@@ -375,9 +375,13 @@ const initApp = () => {
     const buyerName = document.getElementById('buyerName');
     const buyerPhone = document.getElementById('buyerPhone');
     const buyerEmail = document.getElementById('buyerEmail');
+    const buyerAddress = document.getElementById('buyerAddress');
+    const buyerNeighborhood = document.getElementById('buyerNeighborhood');
     if (buyerName) buyerName.value = '';
     if (buyerPhone) buyerPhone.value = '';
     if (buyerEmail) buyerEmail.value = '';
+    if (buyerAddress) buyerAddress.value = '';
+    if (buyerNeighborhood) buyerNeighborhood.value = '';
 
     // 3. Resetear selección de método de pago
     document.querySelectorAll('.payment-method').forEach(m => m.classList.remove('selected'));

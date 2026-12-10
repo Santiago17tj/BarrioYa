@@ -18,13 +18,13 @@
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
-  <link rel="stylesheet" href="../css/styles.css?v=34">
-  <link rel="stylesheet" href="admin.css?v=34">
-  <link rel="stylesheet" href="../css/landing-revamp.css?v=54">
+  <link rel="stylesheet" href="../css/styles.css?v=63">
+  <link rel="stylesheet" href="admin.css?v=63">
+  <link rel="stylesheet" href="../css/landing-revamp.css?v=63">
 
   <!-- Auth: redirige a login.html si no hay sesión válida -->
-  <script src="../js/config.js?v=34"></script>
-  <script src="../js/auth.js?v=34"></script>
+  <script src="../js/config.js?v=63"></script>
+  <script src="../js/auth.js?v=63"></script>
   <script>
     if (!window.barrioyaAuth.isAuthenticated()) {
       window.location.href = '/admin/login.html';
@@ -36,8 +36,8 @@
   <!-- ═══════════════════ SIDEBAR ═══════════════════ -->
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand">
-      <img src="../assets/logo-barrioya-horizontal.svg" alt="BarrioYa" class="sidebar-logo">
-      <span>BarrioYa <small>Admin</small></span>
+      <img src="../assets/BarrioYalogo.png" alt="BarrioYa" class="sidebar-logo">
+      <span><small>Admin</small></span>
     </div>
 
     <nav class="sidebar-nav">
@@ -350,9 +350,66 @@
       </div>
       <button class="toast-close" id="toastClose">✕</button>
     </div>
+
+    <!-- Modal Agregar Producto/Servicio -->
+    <div class="admin-modal-overlay" id="productModal" aria-hidden="true">
+      <div class="admin-modal" role="dialog" aria-labelledby="productModalTitle">
+        <div class="admin-modal-header">
+          <h3 id="productModalTitle">Agregar al menú</h3>
+          <button type="button" class="admin-modal-close" id="closeProductModal" aria-label="Cerrar">✕</button>
+        </div>
+        <form id="productForm">
+          <div class="admin-form-group" id="prodComercioGroup">
+            <label for="prodComercio">Comercio</label>
+            <select id="prodComercio" required></select>
+          </div>
+          <div class="admin-form-row">
+            <div class="admin-form-group" style="flex: 2;">
+              <label for="prodName">Nombre *</label>
+              <input type="text" id="prodName" placeholder="Ej: Pan de bono" required minlength="2" maxlength="120">
+            </div>
+            <div class="admin-form-group" style="flex: 1;">
+              <label for="prodEmoji">Emoji</label>
+              <input type="text" id="prodEmoji" value="🛍️" maxlength="8">
+            </div>
+          </div>
+          <div class="admin-form-row">
+            <div class="admin-form-group">
+              <label for="prodPrice">Precio (COP) *</label>
+              <input type="number" id="prodPrice" min="0" step="100" placeholder="5000" required>
+            </div>
+            <div class="admin-form-group">
+              <label for="prodType">Tipo</label>
+              <select id="prodType">
+                <option value="product">Producto</option>
+                <option value="service">Servicio</option>
+              </select>
+            </div>
+          </div>
+          <div class="admin-form-row">
+            <div class="admin-form-group">
+              <label for="prodProvider">Proveedor (opcional)</label>
+              <input type="text" id="prodProvider" placeholder="Ej: Andrea G.">
+            </div>
+            <div class="admin-form-group">
+              <label for="prodZone">Zona (opcional)</label>
+              <input type="text" id="prodZone" placeholder="Ej: Cabecera">
+            </div>
+          </div>
+          <div class="admin-form-group">
+            <label for="prodDuration">Duración (opcional, para servicios)</label>
+            <input type="text" id="prodDuration" placeholder="Ej: 1 hora">
+          </div>
+          <div class="admin-modal-actions">
+            <button type="button" class="btn btn-ghost" id="cancelProductModal">Cancelar</button>
+            <button type="submit" class="btn-add" id="saveProductBtn">Guardar en catálogo</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </main>
 
-  <script src="admin.js?v=34"></script>
-  <script src="../js/custom-cursor.js?v=52"></script>
+  <script src="admin.js?v=63"></script>
+  <script src="../js/custom-cursor.js?v=63"></script>
 </body>
 </html>

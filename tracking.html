@@ -26,9 +26,9 @@
     crossorigin="" />
 
   <!-- Styles -->
-  <link rel="stylesheet" href="css/styles.css?v=52">
-  <link rel="stylesheet" href="css/tracking.css?v=52">
-  <link rel="stylesheet" href="css/landing-revamp.css?v=54">
+  <link rel="stylesheet" href="css/styles.css?v=63">
+  <link rel="stylesheet" href="css/tracking.css?v=63">
+  <link rel="stylesheet" href="css/landing-revamp.css?v=63">
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.json">
@@ -73,11 +73,6 @@
     <a href="index.html#cobertura" class="mobile-link">Cobertura</a>
   </div>
 
-  <!-- ═══════════════════ DEMO BANNER ═══════════════════ -->
-  <div class="demo-banner">
-    ⚡ Demo interactiva — Simulación de rastreo en tiempo real en Bucaramanga
-  </div>
-
   <!-- ═══════════════════ TRACKING ═══════════════════ -->
   <main class="tracking-page">
     <div class="tracking-layout">
@@ -85,7 +80,7 @@
       <div class="tracking-map">
         <div class="map-overlay-badge">
           <span class="live-dot"></span>
-          En vivo
+          Seguimiento en vivo
         </div>
         <div id="map"></div>
       </div>
@@ -93,58 +88,63 @@
       <!-- Info Panel -->
       <div class="tracking-panel">
         <div class="panel-header">
-          <h2>Tu pedido está en camino 🛵</h2>
-          <div class="order-id">Pedido #BY-2026-0429</div>
+          <h2 id="trackingTitle">Estado de tu pedido 📦</h2>
+          <div class="order-id" id="trackingOrderId">Sin pedido activo</div>
+          <form class="order-lookup-form" id="orderLookupForm">
+            <input type="text" class="order-lookup-input" id="orderLookupInput" placeholder="Buscar código (Ej: BY-12345678)" aria-label="Código de pedido" />
+            <button type="submit" class="order-lookup-btn" id="orderLookupBtn">Buscar</button>
+          </form>
+          <p class="order-lookup-error" id="orderLookupError" role="alert"></p>
         </div>
 
         <!-- Status Timeline -->
         <div class="status-timeline" id="statusTimeline">
-          <div class="status-step completed" data-step="confirmed">
-            <div class="status-dot">✓</div>
+          <div class="status-step active" data-step="confirmed">
+            <div class="status-dot">1</div>
             <div class="status-info">
-              <h4>Pedido confirmado</h4>
-              <p>Hace unos minutos</p>
+              <h4>Pedido recibido</h4>
+              <p>Esperando confirmación del comercio</p>
             </div>
           </div>
-          <div class="status-step completed" data-step="preparing">
-            <div class="status-dot">✓</div>
+          <div class="status-step pending" data-step="preparing">
+            <div class="status-dot">2</div>
             <div class="status-info">
               <h4>Preparando tu pedido</h4>
-              <p>El comercio recibió el pedido</p>
+              <p>El comercio alista tus productos</p>
             </div>
           </div>
-          <div class="status-step active" data-step="onway">
-            <div class="status-dot">🛵</div>
+          <div class="status-step pending" data-step="onway">
+            <div class="status-dot">3</div>
             <div class="status-info">
               <h4>En camino</h4>
-              <p>Carlos salió del local</p>
+              <p>El domiciliario va hacia tu dirección</p>
             </div>
           </div>
           <div class="status-step pending" data-step="delivered">
-            <div class="status-dot">📦</div>
+            <div class="status-dot">4</div>
             <div class="status-info">
               <h4>Entregado</h4>
-              <p id="deliveredTime">Esperando entrega</p>
+              <p id="deliveredTime">Pendiente de entrega</p>
             </div>
           </div>
         </div>
 
         <!-- ETA -->
         <div class="eta-card">
-          <div class="eta-label">Tiempo estimado de llegada</div>
-          <div class="eta-value" id="etaValue">8 <span>min</span></div>
+          <div class="eta-label">Estado actual</div>
+          <div class="eta-value" id="etaValue">Consulta tu pedido</div>
         </div>
 
-        <!-- Driver -->
-        <div class="driver-card">
-          <div class="driver-avatar">🧑</div>
+        <!-- Support / Merchant Card -->
+        <div class="driver-card" id="supportCard">
+          <div class="driver-avatar">💬</div>
           <div class="driver-info">
-            <h4>Carlos Ramírez</h4>
-            <p>Domiciliario · Moto Yamaha</p>
+            <h4 id="supportTitle">Atención BarrioYa</h4>
+            <p id="supportSubtitle">¿Tienes dudas con tu pedido? Escríbenos directo.</p>
           </div>
-          <div class="driver-rating">
-            ⭐ 4.9
-          </div>
+          <a href="https://wa.me/573046279171" target="_blank" rel="noopener noreferrer" class="driver-rating" id="supportWaBtn" style="text-decoration:none;">
+            WhatsApp
+          </a>
         </div>
 
         <!-- Order Summary (dynamic) -->
@@ -191,9 +191,9 @@
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""></script>
 
-  <script src="js/config.js?v=52"></script>
-  <script src="js/main.js?v=52"></script>
-  <script src="js/tracking.js?v=61"></script>
+  <script src="js/config.js?v=63"></script>
+  <script src="js/main.js?v=63"></script>
+  <script src="js/tracking.js?v=63"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

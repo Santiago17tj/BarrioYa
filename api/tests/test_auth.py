@@ -16,12 +16,23 @@ import pytest
 import requests
 
 BASE_URL = os.environ.get(
-    "REACT_APP_BACKEND_URL",
-    "https://b2352844-8435-42ef-8479-0901a3243211.preview.emergentagent.com",
+    "BARRIOYA_API_URL",
+    os.environ.get("REACT_APP_BACKEND_URL", "http://localhost:8000"),
 ).rstrip("/")
 
-ADMIN = {"email": "santiago@barrioya.co", "password": "REDACTADO"}
-COMERCIO = {"email": "donjose@barrioya.co", "password": "REDACTADO"}
+ADMIN_EMAIL = os.environ.get("TEST_ADMIN_EMAIL", "")
+ADMIN_PASSWORD = os.environ.get("TEST_ADMIN_PASSWORD", "")
+COMERCIO_EMAIL = os.environ.get("TEST_COMERCIO_EMAIL", "")
+COMERCIO_PASSWORD = os.environ.get("TEST_COMERCIO_PASSWORD", "")
+
+if not (ADMIN_EMAIL and ADMIN_PASSWORD and COMERCIO_EMAIL and COMERCIO_PASSWORD):
+    pytest.skip(
+        "Live E2E auth tests require TEST_ADMIN_EMAIL/PASSWORD and TEST_COMERCIO_EMAIL/PASSWORD env vars",
+        allow_module_level=True,
+    )
+
+ADMIN = {"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}
+COMERCIO = {"email": COMERCIO_EMAIL, "password": COMERCIO_PASSWORD}
 
 
 # ── Fixtures ──────────────────────────────────────────────
@@ -55,7 +66,6 @@ class TestLogin:
     def test_login_admin_returns_tokens_and_user(self, admin_tokens):
         d = admin_tokens
         assert "access_token" in d and isinstance(d["access_token"], str)
-        assert "refresh_token" in d and isinstance(d["refresh_token"], str)
         assert d.get("token_type", "").lower() == "bearer"
         assert d.get("expires_in") == 900  # 15 min
         u = d["user"]
@@ -74,7 +84,7 @@ class TestLogin:
         # use a unique-looking-but-real email so it doesn't pollute admin lockout
         r = api.post(
             f"{BASE_URL}/api/auth/login",
-            json={"email": "santiago@barrioya.co", "password": "definitelyWrong!1"},
+            json={"email": ADMIN["email"], "password": "definitelyWrong!1"},
         )
         assert r.status_code == 401, r.text
         body = r.text.lower()
@@ -126,43 +136,46 @@ class TestMe:
 
 # ── /api/auth/refresh ─────────────────────────────────────
 class TestRefresh:
-    def test_refresh_with_valid_token_returns_new_access(self, api):
-        # fresh login so that refresh is not revoked by other tests
-        login = api.post(f"{BASE_URL}/api/auth/login", json=ADMIN).json()
-        rtok = login["refresh_token"]
+    def test_refresh_with_valid_token_returns_new_access(self):
+        sess = requests.Session()
+        login_res = sess.post(f"{BASE_URL}/api/auth/login", json=ADMIN)
+        assert login_res.status_code == 200, login_res.text
+        login = login_res.json()
         # JWT with HS256 is deterministic for identical payloads — sleep 1s
         # so iat differs and the new access_token is guaranteed unique
         time.sleep(1.1)
-        r = api.post(f"{BASE_URL}/api/auth/refresh", json={"refresh_token": rtok})
+        r = sess.post(f"{BASE_URL}/api/auth/refresh")
         assert r.status_code == 200, r.text
         d = r.json()
         assert "access_token" in d and isinstance(d["access_token"], str)
         assert d.get("expires_in") == 900
         assert d["access_token"] != login["access_token"]
 
-    def test_refresh_with_invalid_token_returns_401(self, api):
-        r = api.post(f"{BASE_URL}/api/auth/refresh", json={"refresh_token": "garbage.invalid.token"})
+    def test_refresh_with_invalid_token_returns_401(self):
+        r = requests.post(
+            f"{BASE_URL}/api/auth/refresh",
+            cookies={"barrioya_refresh": "garbage.invalid.token"},
+        )
         assert r.status_code == 401
 
 
 # ── /api/auth/logout (revocation) ─────────────────────────
 class TestLogout:
-    def test_logout_revokes_refresh_token(self, api):
-        login = api.post(f"{BASE_URL}/api/auth/login", json=ADMIN).json()
+    def test_logout_revokes_refresh_token(self):
+        sess = requests.Session()
+        login = sess.post(f"{BASE_URL}/api/auth/login", json=ADMIN).json()
         atok = login["access_token"]
-        rtok = login["refresh_token"]
 
-        # 1) logout (auth required) including refresh_token in body
-        r = requests.post(
+        # 1) logout (auth required) — cookie sent automatically by Session
+        r = sess.post(
             f"{BASE_URL}/api/auth/logout",
             headers=_bearer(atok),
-            json={"refresh_token": rtok},
         )
         assert r.status_code in (200, 204), r.text
 
-        # 2) using same refresh token should now fail
+        # 2) using same session/cookie should now fail
         time.sleep(0.5)
-        r2 = api.post(f"{BASE_URL}/api/auth/refresh", json={"refresh_token": rtok})
+        r2 = sess.post(f"{BASE_URL}/api/auth/refresh")
         assert r2.status_code == 401, f"expected revoked refresh to 401, got {r2.status_code}"
 
 

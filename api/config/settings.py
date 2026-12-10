@@ -18,6 +18,8 @@ load_dotenv(_env_path)
 HOST: str = os.getenv("HOST", "0.0.0.0")
 PORT: int = int(os.getenv("PORT", "8000"))
 DEBUG: bool = os.getenv("DEBUG", "true").lower() == "true"
+ALLOW_DEMO_RESET: bool = os.getenv("ALLOW_DEMO_RESET", "false").lower() == "true"
+DELIVERY_FEE: int = int(os.getenv("DELIVERY_FEE", "2500"))
 
 
 # ═══════════════════════════════════════════
@@ -33,7 +35,8 @@ _default_origins = (
     "http://127.0.0.1:3000,"
     "http://127.0.0.1:5500,"
     "http://127.0.0.1:8000,"
-    "https://barrioya.vercel.app"
+    "https://barrioya.vercel.app,"
+    "https://barrioya-theta.vercel.app"
 )
 CORS_ORIGINS: list[str] = [
     o.strip() for o in os.getenv("CORS_ORIGINS", _default_origins).split(",") if o.strip()

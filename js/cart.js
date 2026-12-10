@@ -23,7 +23,7 @@ class CartManager {
 
   _load() {
     try {
-      const data = JSON.parse(localStorage.getItem(CartManager.STORAGE_KEY));
+      const data = JSON.parse(sessionStorage.getItem(CartManager.STORAGE_KEY));
       if (data && Array.isArray(data.items)) {
         this.items = data.items;
         this.businessName = data.businessName || '';
@@ -32,7 +32,7 @@ class CartManager {
   }
 
   _save() {
-    localStorage.setItem(CartManager.STORAGE_KEY, JSON.stringify({
+    sessionStorage.setItem(CartManager.STORAGE_KEY, JSON.stringify({
       items: this.items,
       businessName: this.businessName
     }));
@@ -42,6 +42,11 @@ class CartManager {
   onChange(fn) { this.listeners.push(fn); }
   _notify() { this.listeners.forEach(fn => fn(this)); }
 
+  static _normalizeType(t) {
+    const val = String(t || 'product').trim().toLowerCase();
+    return (val === 'service' || val === 'servicio') ? 'service' : 'product';
+  }
+
   // ── Core Methods ──
   addToCart(item, businessName = '') {
     if (businessName && this.businessName && this.businessName !== businessName) {
@@ -50,7 +55,7 @@ class CartManager {
     if (businessName) this.businessName = businessName;
 
     // type: 'product' (default) or 'service'
-    const type = item.type || 'product';
+    const type = CartManager._normalizeType(item.type);
 
     const existing = this.items.find(i => i.name === item.name);
     if (existing) {
@@ -88,14 +93,14 @@ class CartManager {
 
   updateQuantity(name, delta) {
     const item = this.items.find(i => i.name === name);
-    if (!item || item.type === 'service') return;
+    if (!item || CartManager._normalizeType(item.type) === 'service') return;
     item.qty = Math.max(1, Math.min(item.qty + delta, 20));
     this._save();
   }
 
   updateServiceOption(name, key, value) {
     const item = this.items.find(i => i.name === name);
-    if (!item || item.type !== 'service') return;
+    if (!item || CartManager._normalizeType(item.type) !== 'service') return;
     item[key] = value;
     this._save();
   }
@@ -106,12 +111,14 @@ class CartManager {
     this._save();
   }
 
+  getItems() { return this.items; }
+
   getSubtotal() {
     return this.items.reduce((sum, i) => sum + i.price * i.qty, 0);
   }
 
   getTotal() {
-    const hasProducts = this.items.some(i => i.type !== 'service');
+    const hasProducts = this.hasProducts();
     const fee = hasProducts ? CartManager.DELIVERY_FEE : 0;
     return this.items.length > 0 ? this.getSubtotal() + fee : 0;
   }
@@ -122,8 +129,8 @@ class CartManager {
 
   isEmpty() { return this.items.length === 0; }
 
-  hasProducts() { return this.items.some(i => (i.type || 'product') === 'product'); }
-  hasServices() { return this.items.some(i => i.type === 'service'); }
+  hasProducts() { return this.items.some(i => CartManager._normalizeType(i.type) === 'product'); }
+  hasServices() { return this.items.some(i => CartManager._normalizeType(i.type) === 'service'); }
 
   // ── Order JSON ──
   generateOrderJSON() {
@@ -133,8 +140,9 @@ class CartManager {
       order_id: `BY-${Date.now().toString().slice(-8)}`,
       business: this.businessName,
       items: this.items.map(i => {
-        const entry = { name: i.name, emoji: i.emoji, type: i.type || 'product', quantity: i.qty, unit_price: i.price, total: i.price * i.qty };
-        if (i.type === 'service') { entry.schedule = i.schedule; entry.duration = i.duration; entry.zone = i.zone; entry.provider = i.provider; }
+        const type = CartManager._normalizeType(i.type);
+        const entry = { name: i.name, emoji: i.emoji, type, quantity: i.qty, unit_price: i.price, total: i.price * i.qty };
+        if (type === 'service') { entry.schedule = i.schedule; entry.duration = i.duration; entry.zone = i.zone; entry.provider = i.provider; }
         return entry;
       }),
       subtotal,
@@ -152,8 +160,8 @@ class CartManager {
     if (this.businessName) lines.push(`🏪 ${this.businessName}`);
     lines.push('─────────────');
 
-    const products = this.items.filter(i => (i.type || 'product') === 'product');
-    const services = this.items.filter(i => i.type === 'service');
+    const products = this.items.filter(i => CartManager._normalizeType(i.type) === 'product');
+    const services = this.items.filter(i => CartManager._normalizeType(i.type) === 'service');
 
     if (products.length) {
       lines.push('📦 *Productos:*');
@@ -239,6 +247,9 @@ window.cartManager = new CartManager();
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCart(); });
 
   function fmt(price) { return '$' + price.toLocaleString('es-CO'); }
+  function escapeHtml(str) {
+    return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
 
   const EMPTY_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary-lighter, #C8E6C9)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.5"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>`;
 
@@ -253,39 +264,40 @@ window.cartManager = new CartManager();
     }
 
     body.innerHTML = `
-      <div class="cart-business">${cart.businessName ? '🏪 ' + cart.businessName : ''}</div>
-      ${cart.items.map(item => {
-        const isService = item.type === 'service';
+      <div class="cart-business">${cart.businessName ? '🏪 ' + escapeHtml(cart.businessName) : ''}</div>
+      ${cart.items.map((item, idx) => {
+        const isService = CartManager._normalizeType(item.type) === 'service';
+        const safeName = escapeHtml(item.name);
         return `
-        <div class="cart-item ${isService ? 'cart-item--service' : ''}" data-name="${item.name}">
-          <div class="cart-item-emoji">${item.emoji}</div>
+        <div class="cart-item ${isService ? 'cart-item--service' : ''}" data-index="${idx}">
+          <div class="cart-item-emoji">${escapeHtml(item.emoji)}</div>
           <div class="cart-item-details">
-            <div class="cart-item-name">${item.name}</div>
+            <div class="cart-item-name">${safeName}</div>
             ${isService
-              ? `<div class="cart-item-meta">${item.provider ? '👤 ' + item.provider : ''}${item.zone ? ' · 📍 ' + item.zone : ''}</div>`
+              ? `<div class="cart-item-meta">${item.provider ? '👤 ' + escapeHtml(item.provider) : ''}${item.zone ? ' · 📍 ' + escapeHtml(item.zone) : ''}</div>`
               : `<div class="cart-item-price">${fmt(item.price)}</div>`
             }
           </div>
           ${isService ? `
             <div class="cart-service-options">
-              <select class="service-select" onchange="cartUI.updateService('${item.name}','schedule',this.value)" aria-label="Horario">
+              <select class="service-select" data-action="service-opt" data-index="${idx}" data-key="schedule" aria-label="Horario">
                 <option value="">🕐 Horario</option>
                 ${SCHEDULE_OPTIONS.map(s => `<option value="${s}" ${item.schedule === s ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
-              <select class="service-select" onchange="cartUI.updateService('${item.name}','duration',this.value)" aria-label="Duración">
+              <select class="service-select" data-action="service-opt" data-index="${idx}" data-key="duration" aria-label="Duración">
                 <option value="">⏱️ Duración</option>
                 ${DURATION_OPTIONS.map(d => `<option value="${d}" ${item.duration === d ? 'selected' : ''}>${d}</option>`).join('')}
               </select>
             </div>
           ` : `
             <div class="cart-item-controls">
-              <button class="qty-btn" onclick="cartUI.updateQty('${item.name}', -1)">−</button>
+              <button class="qty-btn" data-action="qty" data-index="${idx}" data-delta="-1">−</button>
               <span class="qty-value">${item.qty}</span>
-              <button class="qty-btn" onclick="cartUI.updateQty('${item.name}', 1)">+</button>
+              <button class="qty-btn" data-action="qty" data-index="${idx}" data-delta="1">+</button>
             </div>
           `}
           <div class="cart-item-total">${fmt(item.price * item.qty)}</div>
-          <button class="cart-item-remove" onclick="cartUI.removeItem('${item.name}')">
+          <button class="cart-item-remove" data-action="remove" data-index="${idx}" aria-label="Eliminar">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
           </button>
         </div>`;
@@ -336,12 +348,39 @@ window.cartManager = new CartManager();
     }
   }
 
+  body.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const idx = parseInt(btn.dataset.index, 10);
+    const item = cart.items[idx];
+    if (!item) return;
+    if (btn.dataset.action === 'qty') {
+      const delta = parseInt(btn.dataset.delta, 10);
+      window.cartUI.updateQty(item.name, delta);
+    } else if (btn.dataset.action === 'remove') {
+      window.cartUI.removeItemByIndex(idx, item.name);
+    }
+  });
+
+  body.addEventListener('change', (e) => {
+    const sel = e.target.closest('select[data-action="service-opt"]');
+    if (!sel) return;
+    const idx = parseInt(sel.dataset.index, 10);
+    const item = cart.items[idx];
+    if (!item) return;
+    window.cartUI.updateService(item.name, sel.dataset.key, sel.value);
+  });
+
   window.cartUI = {
     updateQty(name, delta) { cart.updateQuantity(name, delta); renderCart(); },
-    removeItem(name) {
-      const el = document.querySelector(`.cart-item[data-name="${name}"]`);
+    removeItemByIndex(idx, name) {
+      const el = body.querySelector(`.cart-item[data-index="${idx}"]`);
       if (el) { el.style.animation = 'slideOut 0.3s ease forwards'; setTimeout(() => { cart.removeFromCart(name); renderCart(); }, 280); }
       else { cart.removeFromCart(name); renderCart(); }
+    },
+    removeItem(name) {
+      cart.removeFromCart(name);
+      renderCart();
     },
     clearCart() { cart.clear(); renderCart(); },
     addProduct(product, businessName) { cart.addToCart(product, businessName); updateBadge(); if (panel.classList.contains('open')) renderCart(); },

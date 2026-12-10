@@ -33,22 +33,24 @@
 }
 
 .bot-sidebar .bot-avatar-large {
-  background: transparent !important;
-  border: 3px solid #fff !important;
-  box-shadow: 0 8px 20px rgba(0,200,83,0.25);
-  width: 92px !important;
-  height: 92px !important;
+  background: #fff !important;
+  border: 2px solid rgba(0,200,83,0.18) !important;
+  box-shadow: 0 8px 24px rgba(0,200,83,0.15);
+  width: 160px !important;
+  height: 56px !important;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-  border-radius: 50%;
+  overflow: visible !important;
+  border-radius: 14px !important;
+  padding: 8px 14px;
 }
 .bot-sidebar .bot-avatar-large img {
   filter: none !important;
   width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
+  height: auto !important;
+  max-height: 40px !important;
+  object-fit: contain !important;
 }
 .bot-sidebar .sidebar-info h4 {
   color: #1F2937 !important;
@@ -88,16 +90,24 @@
   color: #fff;
 }
 .bot-chat-topbar .avatar {
-  background: transparent !important;
-  box-shadow: none !important;
-  overflow: hidden;
-  border-radius: 50%;
+  background: #fff !important;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.12) !important;
+  border-radius: 8px !important;
+  padding: 4px 10px !important;
+  width: auto !important;
+  height: 36px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 .bot-chat-topbar .avatar img {
   filter: none !important;
-  width: 100% !important;
   height: 100% !important;
-  object-fit: cover !important;
+  width: auto !important;
+  max-width: 90px !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  display: block;
 }
 .bot-chat-topbar .contact-info h4 {
   color: #fff !important;

@@ -76,15 +76,12 @@ Frontend:
     ├── Phosphor Icons         (Librería de iconos)
     └── Outfit Font            (Tipografía principal)
 
-DevOps & Build:
-├── Service Worker (sw.js)     (PWA, cache offline)
+DevOps, Backend & Build:
+├── FastAPI + Python 3         (API REST en /api/main.py)
+├── Supabase PostgreSQL        (Persistencia de catálogo, pedidos y auth)
+├── Service Worker (sw.js)     (PWA, cache offline v23)
 ├── Manifest.json              (Instalación en escritorio/móvil)
-└── Vercel                      (Hosting y deployment automático)
-
-Herramientas Complementarias:
-├── Supabase                   (Base de datos y autenticación, en roadmap)
-├── WhatsApp API               (Integración de pagos y chat)
-└── Atropos.js + GSAP          (Experiencia de usuario premium)
+└── Vercel                     (Hosting estático + Serverless Functions)
 ```
 
 ### Composición del Código
@@ -145,7 +142,7 @@ manifest.json
 **Ventajas PWA:**
 - Instalable en escritorio y móvil
 - Funciona offline con cache inteligente
-- Actualización automática con Service Worker v11
+- Actualización automática con Service Worker v23
 - Reducción de datos en conexiones lentas
 
 #### Service Worker (sw.js)
@@ -155,7 +152,7 @@ manifest.json
 1. Intenta traer recursos de la red
 2. Si está offline, busca en cache
 3. Si no está en cache, muestra offline.html o SVG placeholder
-4. Cache automático de versión (barrioYa-v11)
+4. Cache automático de versión (barrioYa-v23)
 5. Limpieza agresiva de caches antiguos
 ```
 
@@ -464,17 +461,25 @@ Una vez el servidor esté ejecutando, accede a:
 
 ### Configuración de Desarrollo
 
+#### Ejecutar Backend y Tests
+
+```bash
+# Backend FastAPI local (puerto 8000)
+pip install -r api/requirements.txt
+python api/main.py
+
+# Suite de tests unitarios offline (TestClient)
+python -m pytest api/tests/test_api_unit.py -v
+```
+
 #### Variables Globales (en `js/config.js`)
 
 ```javascript
-const CONFIG = {
-  API_BASE: 'https://api.barrioya.dev',           // Backend (en roadmap)
-  WHATSAPP_NUMBER: '+573046279171',               // Número de WhatsApp
-  SUPABASE_URL: 'https://[project].supabase.co',  // BD (en roadmap)
-  SUPABASE_KEY: 'your-anon-key',
-  CACHE_VERSION: 'barrioYa-v11',                  // Versión PWA
-  DEBUG: true                                      // Modo debug
-};
+// En localhost apunta a http://localhost:8000 (o :8001 en puerto 3000)
+// En producción usa rutas relativas ('') servidas por Vercel rewrites
+const BARYO_PHONE = '573046279171';
+const DELIVERY_FEE = 2500;
+const MAX_QTY_PER_ITEM = 20;
 ```
 
 #### Versiones de Assets
@@ -699,7 +704,7 @@ VITE_ENV=development
 VITE_DEBUG=true
 ```
 
-**Nota:** BarrioYa es actualmente una solución **frontend-only**. El backend se implementará en fase 2.
+**Nota:** El backend FastAPI vive en `api/main.py` y se despliega en Vercel junto al frontend estático mediante rewrites en `vercel.json`.
 
 ---
 
@@ -716,14 +721,13 @@ BarrioYa está **automáticamente desplegado en Vercel** en cada push a `main`:
 ```json
 // vercel.json
 {
-  "buildCommand": "npm run build",
-  "outputDirectory": ".",
-  "installCommand": "npm install",
-  "devCommand": "npm run dev",
-  "env": {
-    "VITE_API_URL": "@api_url",
-    "VITE_SUPABASE_URL": "@supabase_url"
-  }
+  "version": 2,
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/main.py" },
+    { "source": "/docs", "destination": "/api/main.py" },
+    { "source": "/redoc", "destination": "/api/main.py" },
+    { "source": "/openapi.json", "destination": "/api/main.py" }
+  ]
 }
 ```
 

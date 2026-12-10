@@ -458,3 +458,49 @@
     padding: 1rem;
   }
 }
+
+/* ── Live Order Lookup Form ── */
+.order-lookup-form {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.order-lookup-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.85rem;
+  border: 1.5px solid var(--color-border, #E5E7EB);
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.85rem;
+  color: var(--color-text-dark, #1F2937);
+  background: #FFFFFF;
+}
+
+.order-lookup-input:focus {
+  outline: none;
+  border-color: var(--color-primary, #00C853);
+}
+
+.order-lookup-btn {
+  padding: 0.55rem 0.95rem;
+  border: none;
+  border-radius: 10px;
+  background: var(--color-primary, #00C853);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.order-lookup-btn:hover { opacity: 0.92; }
+
+.order-lookup-error {
+  margin-top: 0.45rem;
+  font-size: 0.78rem;
+  color: #DC2626;
+  min-height: 1rem;
+}
